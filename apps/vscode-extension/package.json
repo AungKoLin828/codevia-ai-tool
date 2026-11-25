@@ -188,7 +188,9 @@
         },
         "codevia.excludePatterns": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "default": [],
           "description": "Additional workspace indexing exclusions using VS Code glob patterns, for example **/generated/** or **/*.log."
         }
