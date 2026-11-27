@@ -1,11 +1,5 @@
-import React, {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
-import { strToU8, zipSync } from "fflate";
 import {
   api,
   getApiActivitySnapshot,
@@ -15,21 +9,9 @@ import {
   type ChatMessage,
   type AIProvider,
   type AIProviderInfo,
-  type LocalProjectResult,
-  type LocalWorkspaceEntry,
-  type LocalWorkspaceFile,
-  type LocalWorkspaceListing,
-  type LocalProjectStreamEvent,
-  type GitHubRepository,
   type User,
 } from "./api";
 import { useProjectGeneration } from "./hooks/useProjectGeneration";
-import {
-  normalizeDiagnosticPath,
-  parseBuildDiagnostics,
-  type EditorDiagnostic,
-} from "./features/workspace/buildDiagnostics";
-import { ConnectExtension } from "./features/local-agent/ConnectExtension";
 import { KnowledgeBasePanel } from "./features/knowledge-base/KnowledgeBasePanel";
 import { AdminRagPanel } from "./features/admin/AdminRagPanel";
 
@@ -47,45 +29,27 @@ function UserGuide() {
   const steps = [
     {
       number: "01",
-      title: "Sign in and create a project",
+      title: "Sign in and create a chat",
       description:
-        "Reading this guide is public. To save project data or use workspace features, sign in with GitHub, then select New Project and describe what you want to build.",
+        "Reading this guide is public. To save chat history, generate projects, or use knowledge features, sign in with GitHub, then select New chat.",
     },
     {
       number: "02",
       title: "Generate and review the project",
       description:
-        "Choose Generate to create the project plan and code. When you want to change saved code, use Request modification and describe the changes. Project chat answers questions but does not edit files. AI code review checks saved code and stores its findings.",
+        "Everything runs from chat. Ask to generate a project to create the plan and code, or ask to modify or review the code. Project chat also answers questions and cites its knowledge sources.",
     },
     {
       number: "03",
-      title: "Open and edit the project in VS Code",
+      title: "Keep your chat history",
       description:
-        "For a simple download, choose Download ZIP in the project workspace; no Local Agent is needed. Extract the downloaded archive and open the project folder in VS Code. Install and open the Codevia AI extension, then select Connect agent to let the extension install and start the Local Agent in the background. If the extension is not available, download and run the Local Agent installer once.",
+        "Every chat is listed in the Chat history sidebar while you are signed in. Rename, reopen, or delete a conversation at any time; signed-out visitors do not see any history.",
     },
     {
       number: "04",
-      title: "Build and test safely",
-      description:
-        "Build locally and Test locally ask before running scripts and stream output to the local terminal panel. Use Build edited files after changing a synced project in the Code Editor to keep those edits; the standard Build locally and Test locally actions sync saved generated files first and can overwrite local edits.",
-    },
-    {
-      number: "05",
-      title: "Synchronize with GitHub",
-      description:
-        "From a project, connect an existing repository or create a new public or private repository. Use the Local Agent for clone, pull, and push operations. Git must be installed and authenticated on the PC running the agent.",
-    },
-    {
-      number: "06",
-      title: "Choose the right removal action",
-      description:
-        "Remove imported project removes its Codevia copy without deleting local PC files. Delete project permanently removes the Codevia project and its saved artifacts. Disconnect repository removes the GitHub link without deleting the remote repository.",
-    },
-    {
-      number: "07",
       title: "Search project knowledge with RAG",
       description:
-        "Open Knowledge Base in the project chat to index saved project files, text documents, public HTTPS pages, or repositories available to your GitHub account. Project chat retrieves relevant passages and cites its sources.",
+        "Open Knowledge Base in a chat to index saved project files, text documents, public HTTPS pages, or repositories available to your GitHub account. Project chat retrieves relevant passages and cites its sources.",
     },
   ];
 
@@ -142,10 +106,9 @@ function UserGuide() {
         <div className="mt-8 rounded-xl border border-slate-800 bg-slate-900/50 p-5">
           <h2 className="font-semibold text-white">Keeping your work safe</h2>
           <p className="mt-2 text-sm leading-6 text-slate-400">
-            Keep credentials and secret files private. The Local Agent is a
-            separate program on your PC; review confirmations before running
-            project scripts. Disconnecting a repository does not revoke access
-            from GitHub or delete its remote contents.
+            Keep credentials and secret files private. AI providers and API
+            keys are configured in your account settings; your chats and
+            generated code stay in your Codevia account.
           </p>
         </div>
 
@@ -175,7 +138,7 @@ function Login() {
       number: "01",
       title: "Plan the project",
       description:
-        "Turn a product brief into requirements, architecture, database design, API design, and an implementation plan.",
+        "Turn a product brief into requirements, architecture, database design, API design, and an implementation plan — all from chat.",
     },
     {
       number: "02",
@@ -185,18 +148,12 @@ function Login() {
     },
     {
       number: "03",
-      title: "Develop locally",
+      title: "Review your code",
       description:
-        "Connect a workspace-restricted local agent to import projects and run build or test commands on your PC.",
+        "Ask for a code review in chat and get saved findings with severities and suggested fixes.",
     },
     {
       number: "04",
-      title: "Works in VS Code",
-      description:
-        "Install Codevia AI from the VS Code Marketplace to chat with the assistant, review code, fix errors, and generate tests without leaving the editor. Sign in with GitHub in your browser and approve the one-time connection; then open Codevia AI chat with Ctrl+Alt+D.",
-    },
-    {
-      number: "05",
       title: "Ask with project knowledge",
       description:
         "Index your saved files, documents, public web pages, or GitHub repositories. Project chat retrieves relevant passages using embeddings and PostgreSQL full-text search, then cites the sources.",
@@ -205,12 +162,10 @@ function Login() {
 
   const roadmap = [
     // Display shipped and planned workflow areas in their numbered roadmap order.
-    ["01", "Generation you can verify", "Available"],
-    ["02", "AI code review", "Available"],
-    ["03", "Local project import, build and test", "Available"],
-    ["04", "GitHub synchronization", "Available"],
-    ["05", "More AI providers", "Available"],
-    ["06", "Project knowledge base with citations", "Available"],
+    ["01", "Chat-driven generation you can verify", "Available"],
+    ["02", "AI code review from chat", "Available"],
+    ["03", "More AI providers", "Available"],
+    ["04", "Project knowledge base with citations", "Available"],
   ];
 
   return (
@@ -374,38 +329,6 @@ function Login() {
           ))}
         </div>
 
-        {/* VS Code extension availability notice. */}
-        <div
-          className="glass mt-9 flex flex-col gap-4 rounded-2xl p-6 sm:flex-row sm:items-center"
-          aria-label="VS Code extension availability"
-        >
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">
-              Also available for VS Code
-            </p>
-            <h3 className="mt-2 text-lg font-semibold text-white">
-              Codevia AI extension
-            </h3>
-            <p className="mt-2 text-sm leading-6 text-slate-400">
-              Everything runs from chat right inside your editor: generate
-              source, review code, analyze errors, create tests, and send build
-              requests. Sign in with secure device pairing — no API key or
-              After GitHub sign-in, approve the one-time connection in your browser.
-            </p>
-          </div>
-          <div className="flex shrink-0 flex-col gap-2 text-sm">
-            <span className="rounded-lg border border-slate-700 bg-slate-950/60 px-3 py-2 font-mono text-xs text-slate-300">
-              Extensions panel → search “Codevia AI”
-            </span>
-            <span className="rounded-lg border border-slate-700 bg-slate-950/60 px-3 py-2 font-mono text-xs text-slate-300">
-              Install the .vsix from the guide
-            </span>
-            <span className="text-xs text-slate-500">
-              Open chat with Ctrl+Alt+D inside VS Code
-            </span>
-          </div>
-        </div>
-
         <div className="mt-16 grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-300">
@@ -459,41 +382,15 @@ function Login() {
 
 // Authenticated project workspace, Local Agent controls, and GitHub tools.
 /**
- * Detect which Codevia workflow a chat message asks for. All processes run
- * from chat, so plain wording like "generate a todo app" or "review my code"
- * maps onto the matching backend operation.
+ * Detect which Codevia chat workflow a message asks for. All AI processes run
+ * from chat: plain wording like "generate a todo app" or "review my code"
+ * maps onto the matching backend operation. Developer operations (build, test,
+ * local agent, and file saving) are not part of the web chat mode.
  */
 function detectChatIntent(
   text: string,
-):
-  | "generate"
-  | "modify"
-  | "review"
-  | "build"
-  | "test"
-  | "save"
-  | "connect-agent"
-  | "disconnect-agent"
-  | "chat" {
+): "generate" | "modify" | "review" | "chat" {
   const value = text.toLowerCase();
-  if (
-    /(disconnect|unpair|stop using).*(agent|local)|\bdisconnect agent\b/.test(
-      value,
-    )
-  )
-    return "disconnect-agent";
-  if (
-    /(connect|start|pair|launch|run).*(agent|local)/.test(value) ||
-    /\b(connect|start) agent\b/.test(value)
-  )
-    return "connect-agent";
-  if (
-    /\b(save|export|download|sync)\b/.test(value) &&
-    /\b(file|folder|pc|computer|local|disk|drive)\b/.test(value)
-  )
-    return "save";
-  if (/\b(build|compile)\b/.test(value)) return "build";
-  if (/\b(test|run tests)\b/.test(value)) return "test";
   if (/\b(review|audit|find issues|find bugs)\b/.test(value)) return "review";
   if (/(modify|change|update|refactor|add|fix|improve|edit)\b/.test(value))
     return "modify";
@@ -511,78 +408,6 @@ function stripIntentKeywords(text: string): string {
     )
     .replace(/\b(the\s+)?(project|source code|code|files)\b\s*$/i, "")
     .trim();
-}
-
-/**
- * Write generated files straight to a PC folder using the browser's
- * File System Access API — no Local Agent required. Returns false when the
- * browser does not support the API or the user cancels the folder picker.
- */
-async function saveGeneratedFilesToLocalPcGeneric(
-  files: Array<{ path: string; content: string }>,
-  projectName: string,
-): Promise<boolean> {
-  type DirHandle = {
-    getDirectoryHandle: (
-      name: string,
-      options?: { create?: boolean },
-    ) => Promise<DirHandle>;
-    getFileHandle: (
-      name: string,
-      options?: { create?: boolean },
-    ) => Promise<{
-      createWritable: () => Promise<{
-        write: (data: Blob) => Promise<void>;
-        close: () => Promise<void>;
-      }>;
-    }>;
-  };
-  const picker = (
-    window as unknown as {
-      showDirectoryPicker?: (options?: {
-        mode?: string;
-        startIn?: string;
-      }) => Promise<DirHandle>;
-    }
-  ).showDirectoryPicker;
-  if (typeof picker !== "function") return false;
-  let root: DirHandle;
-  try {
-    root = await picker({ mode: "readwrite" });
-  } catch {
-    return false; // user cancelled the folder picker
-  }
-  for (const file of files) {
-    const segments = file.path.replaceAll("\\", "/").split("/");
-    if (
-      !file.path ||
-      file.path.startsWith("/") ||
-      /^[a-zA-Z]:/.test(file.path) ||
-      segments.some(
-        (segment) => !segment || segment === "." || segment === "..",
-      )
-    )
-      continue;
-    let dir = root;
-    for (const segment of segments.slice(0, -1)) {
-      dir = await dir.getDirectoryHandle(segment, { create: true });
-    }
-    const handle = await dir.getFileHandle(segments.at(-1)!, {
-      create: true,
-    });
-    const writable = await handle.createWritable();
-    await writable.write(new Blob([file.content], { type: "text/plain" }));
-    await writable.close();
-  }
-  return files.length > 0;
-}
-
-/** Write all generated files of the selected project into a PC folder. */
-async function saveGeneratedFilesToLocalPcCandidate(
-  files: Array<{ path: string; content: string }>,
-  projectName: string,
-): Promise<boolean> {
-  return saveGeneratedFilesToLocalPcGeneric(files, projectName);
 }
 
 /** True for transient AI/API failures that are safe to retry automatically. */
@@ -672,73 +497,6 @@ function App({ user }: { user: User }) {
   const [lastFailedChatQuestion, setLastFailedChatQuestion] = useState<
     string | null
   >(null);
-  // Keep the pairing secret in this browser only; it is sent directly to loopback.
-  const [localAgentToken, setLocalAgentToken] = useState(
-    () => window.localStorage.getItem("devforge-local-agent-token") || "",
-  );
-  const [localAgentConnecting, setLocalAgentConnecting] = useState(false);
-  const [localAgentInfo, setLocalAgentInfo] = useState<{
-    machine: string;
-    platform: string;
-    workspaceRoot: string;
-  } | null>(null);
-  const [localAgentError, setLocalAgentError] = useState<string | null>(null);
-  const [workspaceProjects, setWorkspaceProjects] = useState<
-    Array<{ name: string; path: string }>
-  >([]);
-  const [localImportPath, setLocalImportPath] = useState("");
-  const [importingProject, setImportingProject] = useState(false);
-  const [workspaceListing, setWorkspaceListing] =
-    useState<LocalWorkspaceListing | null>(null);
-  const [workspaceEntriesLoading, setWorkspaceEntriesLoading] = useState(false);
-  const [workspaceBrowserError, setWorkspaceBrowserError] = useState<
-    string | null
-  >(null);
-  const [workspaceEditorFile, setWorkspaceEditorFile] =
-    useState<LocalWorkspaceFile | null>(null);
-  const [workspaceEditorDraft, setWorkspaceEditorDraft] = useState("");
-  const [workspaceSaving, setWorkspaceSaving] = useState(false);
-  const [editorJump, setEditorJump] = useState<{
-    line: number;
-    column: number | null;
-  } | null>(null);
-  const [editorCursor, setEditorCursor] = useState({ line: 1, column: 1 });
-  const workspaceEditorRef = useRef<HTMLTextAreaElement>(null);
-  const editorGutterRef = useRef<HTMLDivElement>(null);
-  const [syncingGeneratedFiles, setSyncingGeneratedFiles] = useState(false);
-  const [downloadingProjectZip, setDownloadingProjectZip] = useState(false);
-  // GitHub selection, workspace path, and mutually exclusive repository operations.
-  const [githubRepositories, setGitHubRepositories] = useState<
-    GitHubRepository[]
-  >([]);
-  const [githubRepositorySelection, setGitHubRepositorySelection] =
-    useState("");
-  const [githubNewRepository, setGitHubNewRepository] = useState("");
-  const [githubNewRepositoryPrivate, setGitHubNewRepositoryPrivate] =
-    useState(true);
-  const [githubLocalPath, setGitHubLocalPath] = useState("");
-  const [githubCommitMessage, setGitHubCommitMessage] = useState("");
-  const [githubBusy, setGitHubBusy] = useState<
-    | "repositories"
-    | "connect"
-    | "create"
-    | "clone"
-    | "pull"
-    | "push"
-    | "disconnect"
-    | null
-  >(null);
-  const [githubError, setGitHubError] = useState<string | null>(null);
-  // Local action state controls build/test output panels independently of AI runs.
-  const [localAction, setLocalAction] = useState<"build" | "test" | null>(null);
-  const [localConsoleOutput, setLocalConsoleOutput] = useState("");
-  const [localConsoleStatus, setLocalConsoleStatus] = useState<
-    "idle" | "running" | "success" | "failed"
-  >("idle");
-  const localConsoleRef = useRef<HTMLPreElement>(null);
-  const [localResult, setLocalResult] = useState<LocalProjectResult | null>(
-    null,
-  );
   const [deletingProjectId, setDeletingProjectId] = useState<string | null>(
     null,
   );
@@ -747,7 +505,6 @@ function App({ user }: { user: User }) {
   >(null);
   // Background run state is kept in a hook so polling and cancellation survive UI rerenders.
   const {
-    status: generationStatus,
     operation: activeOperation,
     runId,
     error: generationError,
@@ -782,48 +539,6 @@ function App({ user }: { user: User }) {
     setProviderApiKeyDraft("");
   }, [aiProviderConfigs, providerSettingsProvider]);
 
-  useEffect(() => {
-    if (localConsoleRef.current) {
-      localConsoleRef.current.scrollTop = localConsoleRef.current.scrollHeight;
-    }
-  }, [localConsoleOutput]);
-
-  useEffect(() => {
-    if (!editorJump || !workspaceEditorFile || !workspaceEditorRef.current) {
-      return;
-    }
-    const editor = workspaceEditorRef.current;
-    const lineStarts = [0];
-    for (let index = 0; index < workspaceEditorDraft.length; index += 1) {
-      if (workspaceEditorDraft[index] === "\n") lineStarts.push(index + 1);
-    }
-    const start = lineStarts[Math.max(0, editorJump.line - 1)] ?? 0;
-    const position = Math.min(
-      start + Math.max(0, (editorJump.column ?? 1) - 1),
-      workspaceEditorDraft.length,
-    );
-    editor.focus();
-    editor.setSelectionRange(position, position);
-    editor.scrollTop = Math.max(0, (editorJump.line - 1) * 24);
-    setEditorJump(null);
-  }, [editorJump, workspaceEditorDraft, workspaceEditorFile]);
-
-  function updateEditorCursor(textarea: HTMLTextAreaElement) {
-    const beforeCursor = textarea.value.slice(0, textarea.selectionStart);
-    const lines = beforeCursor.split("\n");
-    setEditorCursor({ line: lines.length, column: lines.at(-1)!.length + 1 });
-  }
-
-  function appendLocalConsole(text: string) {
-    setLocalConsoleOutput((current) => {
-      const next = current + text;
-      const maxLength = 100_000;
-      return next.length > maxLength
-        ? `[Earlier output omitted]\n${next.slice(-maxLength)}`
-        : next;
-    });
-  }
-
   // Resolve any pending confirmation before closing the shared message modal.
   function closeModal(confirmed = false) {
     modalResolver.current?.(confirmed);
@@ -855,22 +570,6 @@ function App({ user }: { user: User }) {
       modalResolver.current = resolve;
     });
   }
-
-  // Route asynchronous workflow errors through the shared modal presentation.
-  useEffect(() => {
-    if (workspaceBrowserError) {
-      showModal("error", "Workspace error", workspaceBrowserError);
-    }
-  }, [workspaceBrowserError]);
-
-  useEffect(() => {
-    if (localAgentError)
-      showModal("error", "Local Agent error", localAgentError);
-  }, [localAgentError]);
-
-  useEffect(() => {
-    if (githubError) showModal("error", "GitHub error", githubError);
-  }, [githubError]);
 
   useEffect(() => {
     if (generationError) {
@@ -985,7 +684,6 @@ function App({ user }: { user: User }) {
       setLogs((current) => [...current, `ERROR: ${message}`]);
       showModal("error", "Could not load projects", message);
     });
-    void refreshGitHubRepositories();
     void refreshAIProviders().catch((cause) => {
       const message =
         cause instanceof Error
@@ -997,31 +695,6 @@ function App({ user }: { user: User }) {
     // Initial page load only. Selection changes are handled by the project buttons.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Refresh the list of writable repositories used by the connect selector.
-  async function refreshGitHubRepositories() {
-    setGitHubError(null);
-    setGitHubBusy("repositories");
-    try {
-      const response = await api.githubRepositories();
-      setGitHubRepositories(response.repositories);
-      setGitHubRepositorySelection((current) =>
-        response.repositories.some(
-          (repository) => repository.fullName === current,
-        )
-          ? current
-          : response.repositories[0]?.fullName || "",
-      );
-    } catch (cause) {
-      setGitHubError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not load repositories from GitHub.",
-      );
-    } finally {
-      setGitHubBusy(null);
-    }
-  }
 
   // Create a blank project and initialize the workspace around it.
   async function create() {
@@ -1120,7 +793,6 @@ function App({ user }: { user: User }) {
       if (selected?.id === project.id) {
         setSelected(undefined);
         setPrompt("");
-        setLocalResult(null);
         resetGeneration();
       }
 
@@ -1162,7 +834,6 @@ function App({ user }: { user: User }) {
       if (selected?.id === project.id) {
         setSelected(undefined);
         setPrompt("");
-        setLocalResult(null);
         resetGeneration();
       }
 
@@ -1187,1095 +858,12 @@ function App({ user }: { user: User }) {
     }
   }
 
-  // Clear the Codevia repository link without deleting the GitHub remote.
-  async function disconnectGitHubRepository() {
-    if (!selected?.githubOwner || !selected.githubRepository || githubBusy) {
-      return;
-    }
-
-    const fullName = `${selected.githubOwner}/${selected.githubRepository}`;
-    const confirmed = await confirmModal(
-      "Disconnect GitHub repository",
-      `Disconnect ${fullName} from "${selected.name}" in Codevia? This will not delete the GitHub repository or any files on your PC.`,
-      "Disconnect repository",
-    );
-    if (!confirmed || githubBusy) return;
-
-    setGitHubBusy("disconnect");
-    setGitHubError(null);
-    try {
-      await api.disconnectGitHubRepository(selected.id);
-      const [projectResponse, projectsResponse] = await Promise.all([
-        api.project(selected.id),
-        api.projects(),
-      ]);
-      setSelected(projectResponse.project);
-      setProjects(projectsResponse.projects);
-      setGitHubLocalPath(projectResponse.project.localPath || "");
-      setLogs((current) => [
-        ...current,
-        `Disconnected ${fullName} from "${selected.name}". The GitHub repository and local files were left untouched.`,
-      ]);
-      showModal(
-        "success",
-        "Repository disconnected",
-        `Disconnected ${fullName} from this Codevia project. The GitHub repository and local files were not changed.`,
-      );
-    } catch (cause) {
-      const message =
-        cause instanceof Error
-          ? cause.message
-          : "Could not disconnect the GitHub repository.";
-      setGitHubError(message);
-      setLogs((current) => [...current, `ERROR: ${message}`]);
-    } finally {
-      setGitHubBusy(null);
-    }
-  }
-
-  // Start a new project generation or apply a request to the saved project files.
-  async function generate(mode: "generate" | "modify" = "generate") {
-    if (!selected || isBusy) return;
-    if (!prompt.trim()) {
-      const message =
-        mode === "modify"
-          ? "Describe the project changes you want."
-          : "Enter a project description before generating.";
-      setLogs((current) => [...current, message]);
-      showModal(
-        "warning",
-        mode === "modify"
-          ? "Modification request required"
-          : "Project description required",
-        message,
-      );
-      return;
-    }
-
-    const operationLabel =
-      mode === "modify" ? "modification" : "project generation";
-    if (!localAgentInfo && !localAgentConnecting) {
-      void connectLocalAgent(true, true);
-    }
-    setLogs((current) => [...current, `Starting AI ${operationLabel}...`]);
-    try {
-      const completedRun = await runGeneration(
-        selected.id,
-        prompt,
-        selectedAIProvider,
-        mode,
-      );
-      if (!completedRun) return;
-      setPrompt("");
-      setLogs((current) => [
-        ...current,
-        `${mode === "modify" ? "Modification" : "Generation"} completed.`,
-      ]);
-      showModal(
-        "success",
-        mode === "modify" ? "Modification complete" : "Generation complete",
-        mode === "modify"
-          ? "The requested changes and updated project files have been saved."
-          : "The generated project and plan have been saved.",
-      );
-      const [projectResponse, projectsResponse] = await Promise.all([
-        api.project(selected.id),
-        api.projects(),
-      ]);
-      setSelected(projectResponse.project);
-      setProjects(projectsResponse.projects);
-    } catch (cause) {
-      const message =
-        cause instanceof Error ? cause.message : "Generation failed.";
-      setLogs((current) => [...current, `ERROR: ${message}`]);
-      showModal(
-        "error",
-        mode === "modify" ? "Modification failed" : "Generation failed",
-        message,
-      );
-      // Keep the page usable after 400/409/network errors; the hook also clears its busy flag in finally.
-    }
-  }
-
-  // Run a background AI review against the currently saved code artifact.
-  async function review() {
-    if (!selected || isBusy || !generatedFiles.length) return;
-
-    setLogs((current) => [...current, "Starting AI code review..."]);
-    const completedRun = await runReview(selected.id, selectedAIProvider);
-    if (!completedRun) return;
-
-    try {
-      const [projectResponse, projectsResponse] = await Promise.all([
-        api.project(selected.id),
-        api.projects(),
-      ]);
-      setSelected(projectResponse.project);
-      setProjects(projectsResponse.projects);
-      setLogs((current) => [...current, "Code review completed and saved."]);
-      showModal(
-        "success",
-        "Review complete",
-        "The AI code review has been saved.",
-      );
-    } catch (cause) {
-      const message =
-        cause instanceof Error
-          ? cause.message
-          : "Could not load review results.";
-      setLogs((current) => [...current, `ERROR: ${message}`]);
-      showModal("error", "Could not load review", message);
-    }
-  }
-
-  // Load a safe, relative directory listing from the paired Local Agent.
-  async function loadWorkspaceDirectory(
-    directory: string,
-    token = localAgentToken,
-  ) {
-    setWorkspaceEntriesLoading(true);
-    setWorkspaceBrowserError(null);
-    try {
-      const listing = await api.localAgent.workspaceFiles(token, directory);
-      setWorkspaceListing(listing);
-    } catch (cause) {
-      setWorkspaceBrowserError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not load this workspace folder.",
-      );
-    } finally {
-      setWorkspaceEntriesLoading(false);
-    }
-  }
-
-  // Navigate to a workspace folder and keep the displayed location in sync.
-  async function browseWorkspaceDirectory(directory: string) {
-    if (
-      workspaceEditorFile &&
-      workspaceEditorDraft !== workspaceEditorFile.content &&
-      !(await confirmModal(
-        "Discard unsaved changes?",
-        "Your unsaved edits will be lost if you open this folder.",
-        "Discard changes",
-      ))
-    ) {
-      return;
-    }
-    setWorkspaceEditorFile(null);
-    setWorkspaceEditorDraft("");
-    await loadWorkspaceDirectory(directory);
-  }
-
-  // Open an eligible text file and retain its timestamp for conflict-safe saving.
-  async function openWorkspaceFile(entry: LocalWorkspaceEntry) {
-    if (entry.type !== "file" || entry.editable === false) return;
-    if (
-      workspaceEditorFile &&
-      workspaceEditorDraft !== workspaceEditorFile.content &&
-      !(await confirmModal(
-        "Discard unsaved changes?",
-        "Your unsaved edits will be lost if you open another file.",
-        "Discard changes",
-      ))
-    ) {
-      return;
-    }
-
-    setWorkspaceBrowserError(null);
-    try {
-      const response = await api.localAgent.readWorkspaceFile(
-        localAgentToken,
-        entry.path,
-      );
-      setWorkspaceEditorFile(response.file);
-      setWorkspaceEditorDraft(response.file.content);
-      setEditorCursor({ line: 1, column: 1 });
-      setEditorJump(null);
-    } catch (cause) {
-      setWorkspaceBrowserError(
-        cause instanceof Error ? cause.message : "Could not open this file.",
-      );
-    }
-  }
-
-  // Save editor content only if the on-disk file has not changed since it was read.
-  async function saveWorkspaceFile(): Promise<boolean> {
-    if (!workspaceEditorFile || workspaceSaving) return false;
-    setWorkspaceSaving(true);
-    setWorkspaceBrowserError(null);
-    try {
-      const response = await api.localAgent.writeWorkspaceFile(
-        localAgentToken,
-        workspaceEditorFile,
-        workspaceEditorDraft,
-      );
-      setWorkspaceEditorFile({
-        ...workspaceEditorFile,
-        content: workspaceEditorDraft,
-        modifiedAt: response.file.modifiedAt,
-      });
-      setLogs((current) => [
-        ...current,
-        `Saved ${workspaceEditorFile.path} to your local workspace.`,
-      ]);
-      showModal(
-        "success",
-        "File saved",
-        `Saved ${workspaceEditorFile.path} to your PC.`,
-      );
-      return true;
-    } catch (cause) {
-      setWorkspaceBrowserError(
-        cause instanceof Error ? cause.message : "Could not save this file.",
-      );
-      return false;
-    } finally {
-      setWorkspaceSaving(false);
-    }
-  }
-
-  // Open a build diagnostic in the matching generated file and select its reported line.
-  async function openBuildDiagnostic(diagnostic: EditorDiagnostic) {
-    if (!diagnostic.file || !selected || !localAgentToken) return;
-    if (
-      workspaceEditorFile &&
-      workspaceEditorDraft !== workspaceEditorFile.content &&
-      !(await confirmModal(
-        "Discard unsaved changes?",
-        "Opening the build error source will replace the current editor contents. Save your changes first or discard them to continue.",
-        "Discard changes",
-      ))
-    ) {
-      return;
-    }
-    const diagnosticPath = normalizeDiagnosticPath(diagnostic.file);
-    const generatedFile = generatedFiles.find((file: any) => {
-      if (typeof file?.path !== "string") return false;
-      const candidate = normalizeDiagnosticPath(file.path);
-      return (
-        diagnosticPath === candidate ||
-        diagnosticPath.endsWith(`/${candidate}`) ||
-        candidate.endsWith(`/${diagnosticPath}`)
-      );
-    });
-    if (!generatedFile || typeof generatedFile.path !== "string") {
-      setWorkspaceBrowserError(
-        `Could not match ${diagnostic.file} to a generated project file.`,
-      );
-      return;
-    }
-
-    const projectPath = `projects/${selected.id}`;
-    const relativePath = `${projectPath}/${generatedFile.path.replaceAll("\\", "/")}`;
-    setWorkspaceBrowserError(null);
-    try {
-      const response = await api.localAgent.readWorkspaceFile(
-        localAgentToken,
-        relativePath,
-      );
-      setWorkspaceEditorFile(response.file);
-      setWorkspaceEditorDraft(response.file.content);
-      setEditorCursor({
-        line: diagnostic.line ?? 1,
-        column: diagnostic.column ?? 1,
-      });
-      setEditorJump(
-        diagnostic.line
-          ? { line: diagnostic.line, column: diagnostic.column }
-          : null,
-      );
-      if (workspaceListing?.path !== projectPath) {
-        await loadWorkspaceDirectory(projectPath);
-      }
-      document.getElementById("local-workspace-editor")?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
-    } catch (cause) {
-      setWorkspaceBrowserError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not open the source file for this build error.",
-      );
-    }
-  }
-
-  // Ask the VS Code extension to install/start the agent, then pair through loopback.
-  async function connectLocalAgent(startAgent = true, quiet = false) {
-    if (localAgentConnecting) return;
-    setLocalAgentConnecting(true);
-    setLocalAgentError(null);
-    try {
-      let token = "";
-      let lastError: unknown;
-      const tryPair = async (attempts: number) => {
-        for (let attempt = 0; attempt < attempts; attempt += 1) {
-          try {
-            return await api.localAgent.pair();
-          } catch (cause) {
-            lastError = cause;
-            await new Promise((resolve) => window.setTimeout(resolve, 500));
-          }
-        }
-        return "";
-      };
-      token = await tryPair(2);
-      let bridgeError: string | null = null;
-      let bridgeUnavailable = false;
-      if (!token && startAgent) {
-        try {
-          const response = await fetch("http://127.0.0.1:45822/start", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: "{}",
-          });
-          if (!response.ok) {
-            const result = (await response.json().catch(() => ({}))) as {
-              error?: string;
-            };
-            bridgeError =
-              result.error ||
-              `The VS Code Local Agent helper returned HTTP ${response.status}.`;
-          } else {
-            token = await tryPair(24);
-          }
-        } catch {
-          bridgeUnavailable = true;
-          bridgeError =
-            "The Codevia AI VS Code extension is not available to start the Local Agent.";
-        }
-      }
-      if (!token && startAgent) {
-        window.location.href = "devforge-agent://start";
-        token = await tryPair(24);
-      }
-      if (!token && bridgeError && !bridgeUnavailable) {
-        throw new Error(bridgeError);
-      }
-      if (!token && bridgeError && !/Win/i.test(navigator.userAgent)) {
-        throw new Error(
-          `${bridgeError} Install and open the Codevia AI VS Code extension, then reconnect.`,
-        );
-      }
-      if (!token && startAgent && /Win/i.test(navigator.userAgent)) {
-        const installerResponse = await fetch(
-          "/downloads/install-codevia-agent.ps1",
-          { cache: "no-store" },
-        );
-        if (!installerResponse.ok) {
-          throw new Error(
-            `Could not download the Local Agent installer (HTTP ${installerResponse.status}). Open the setup guide and install it manually.`,
-          );
-        }
-        const installer = await installerResponse.blob();
-        const downloadUrl = URL.createObjectURL(installer);
-        const link = document.createElement("a");
-        link.href = downloadUrl;
-        link.download = "install-codevia-agent.ps1";
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 60_000);
-        showModal(
-          "info",
-          "Local Agent installer downloaded",
-          "The Local Agent could not be started automatically. Install and open the Codevia AI VS Code extension to enable background setup. Otherwise, run these PowerShell lines first to download the installer to a known path and inspect it:\n\n$installer = Join-Path $env:TEMP \"install-codevia-agent.ps1\"\nInvoke-WebRequest -Uri \"https://raw.githubusercontent.com/AungKoLin828/devforge-ai-tool/main/agent/install.ps1\" -OutFile $installer\nGet-Content $installer\n\nAfter reviewing the script, run this command separately:\n\npowershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer\n\nThe installer verifies the downloaded agent files, creates the workspace, and starts the agent. Keep this page open; connection will continue automatically.",
-        );
-        setLogs((current) => [
-          ...current,
-          "Automatic setup was unavailable. Downloaded the Windows installer; waiting for you to run it and for the agent to start.",
-        ]);
-        token = await tryPair(600);
-      }
-      if (!token && !/Win/i.test(navigator.userAgent)) {
-        throw new Error(
-          "The Local Agent is not running. Install and open the Codevia AI VS Code extension to set it up automatically, or follow the Local Agent setup guide for this operating system, then reconnect.",
-        );
-      }
-      if (!token) {
-        throw lastError instanceof Error
-          ? new Error(
-              `${lastError.message} Automatic setup was unavailable and the agent could not start. Open the Local Agent setup guide and try again.`,
-            )
-          : new Error(
-              "The Local Agent did not start. Open the Local Agent setup guide and try again.",
-            );
-      }
-      const result = await api.localAgent.health(token);
-      window.localStorage.setItem("devforge-local-agent-token", token);
-      setLocalAgentToken(token);
-      setLocalAgentInfo(result);
-      await loadWorkspaceDirectory("", token);
-      try {
-        const response = await api.localAgent.workspaceProjects(token);
-        setWorkspaceProjects(response.projects);
-        setLocalImportPath((current) =>
-          response.projects.some((project) => project.path === current)
-            ? current
-            : response.projects[0]?.path || "",
-        );
-      } catch (cause) {
-        setWorkspaceProjects([]);
-        setLocalAgentError(
-          cause instanceof Error
-            ? cause.message
-            : "Could not list folders in the agent workspace.",
-        );
-      }
-    } catch (cause) {
-      setLocalAgentInfo(null);
-      setWorkspaceProjects([]);
-      setWorkspaceListing(null);
-      setWorkspaceEditorFile(null);
-      setWorkspaceEditorDraft("");
-      const message =
-        cause instanceof Error
-          ? cause.message
-          : "Could not connect to the local agent.";
-      setLocalAgentError(message);
-      if (!quiet) {
-        setLogs((current) => [...current, `ERROR: ${message}`]);
-      }
-    } finally {
-      setLocalAgentConnecting(false);
-    }
-  }
-
-  // Stop using the paired agent in this browser without touching the agent process.
-  function disconnectLocalAgent() {
-    window.localStorage.removeItem("devforge-local-agent-token");
-    setLocalAgentToken("");
-    setLocalAgentInfo(null);
-    setLocalAgentError(null);
-    setWorkspaceProjects([]);
-    setWorkspaceListing(null);
-    setWorkspaceEditorFile(null);
-    setWorkspaceEditorDraft("");
-    setLogs((current) => [
-      ...current,
-      "Disconnected the Local Agent from this browser session.",
-    ]);
-  }
-
-  // Import a bounded, secret-filtered snapshot from a selected local folder.
-  async function importLocalProject() {
-    const source = workspaceProjects.find(
-      (project) => project.path === localImportPath,
-    );
-    if (!source || !localAgentInfo || importingProject) return;
-
-    if (
-      !(await confirmModal(
-        "Import local project",
-        `Import text files from "${source.path}" into your Codevia account? Files are uploaded to the server for storage and AI review. Secret environment files and generated dependency/build folders are excluded; review source files for other credentials before importing.`,
-        "Import project",
-      ))
-    ) {
-      return;
-    }
-
-    setImportingProject(true);
-    setLocalAgentError(null);
-    try {
-      const localProject = await api.localAgent.importProject(
-        localAgentToken,
-        source.path,
-      );
-      const response = await api.importProject(
-        localProject.project,
-        localProject.project.name,
-      );
-      setProjects((current) => [response.project, ...current]);
-      setSelected(response.project);
-      setPrompt("");
-      setChatMessages([]);
-      setLocalResult(null);
-      resetGeneration();
-      setLogs((current) => [
-        ...current,
-        `Imported ${localProject.project.files.length} files from ${source.path}. The project is ready for AI review and local build/test.`,
-      ]);
-      showModal(
-        "success",
-        "Project imported",
-        `Imported ${localProject.project.files.length} files from ${source.path}.`,
-      );
-    } catch (cause) {
-      const message =
-        cause instanceof Error
-          ? cause.message
-          : "Could not import the local project.";
-      setLocalAgentError(message);
-      setLogs((current) => [...current, `ERROR: ${message}`]);
-    } finally {
-      setImportingProject(false);
-    }
-  }
-
-  // Optionally sync saved files first, then explicitly confirm before running scripts.
-  async function runLocalAction(
-    action: "build" | "test",
-    syncBeforeRun = true,
-  ) {
-    if (!selected || !localAgentInfo || !generatedFiles.length || localAction) {
-      return;
-    }
-    const localPath = `projects/${selected.id}`;
-    const workspaceMatchesProject =
-      workspaceListing?.path === localPath ||
-      workspaceListing?.path.startsWith(`${localPath}/`);
-    if (!syncBeforeRun && !workspaceMatchesProject) return;
-
-    const label = action === "build" ? "build" : "test";
-    if (
-      !(await confirmModal(
-        syncBeforeRun ? `Run local ${label}` : `Run ${label} on local edits`,
-        syncBeforeRun
-          ? `This will copy the generated files to your PC (overwriting matching files in this Codevia project folder) and run the project's ${label} scripts locally. Project scripts may execute arbitrary code. Continue only if you trust this generated project.`
-          : `This will run the ${label} scripts against the existing local project files without syncing or overwriting them. Project scripts may execute arbitrary code. Continue only if you trust this project.`,
-        `Run ${label}`,
-      ))
-    ) {
-      return;
-    }
-
-    if (
-      !syncBeforeRun &&
-      workspaceEditorFile &&
-      workspaceEditorDraft !== workspaceEditorFile.content &&
-      !(await saveWorkspaceFile())
-    ) {
-      return;
-    }
-
-    setLocalAction(action);
-    setLocalResult(null);
-    setLocalConsoleOutput("");
-    setLocalConsoleStatus("running");
-    appendLocalConsole(`$ Preparing local ${label}...\n`);
-
-    try {
-      let actionPath = localPath;
-      if (syncBeforeRun) {
-        const synced = await api.localAgent.syncProject(
-          localAgentToken,
-          localPath,
-          generatedFiles,
-        );
-        actionPath = synced.path;
-        setLogs((current) => [
-          ...current,
-          `Copied ${synced.files} generated files to ${synced.path} on ${localAgentInfo.machine}.`,
-        ]);
-
-        appendLocalConsole(
-          `Copied ${synced.files} generated files to ${synced.path}\n`,
-        );
-      } else {
-        appendLocalConsole(
-          `Using existing local project files at ${localPath}\n`,
-        );
-      }
-      const responseResult = await api.localAgent.runProjectStreaming(
-        localAgentToken,
-        action,
-        actionPath,
-        (event: LocalProjectStreamEvent) => {
-          if (event.type === "notice") {
-            appendLocalConsole(`\n[notice] ${event.message}\n\n`);
-          } else if (event.type === "stage-start") {
-            appendLocalConsole(`\n> ${event.name}: ${event.command}\n`);
-          } else if (event.type === "output") {
-            appendLocalConsole(
-              `${event.stream === "stderr" ? "[stderr] " : ""}${event.text}`,
-            );
-          } else if (event.type === "stage-complete") {
-            appendLocalConsole(`\n[exit ${event.stage.code ?? "unknown"}]\n`);
-            if (
-              /No supported build\/test configuration was found/i.test(
-                event.stage.stderr,
-              )
-            ) {
-              appendLocalConsole(
-                "[notice] Restart the Local Agent from the current source so it can detect build configurations inside application subfolders. If this remains afterward, the generated project needs a supported build configuration.\n",
-              );
-            }
-            if (event.stage.truncated) {
-              appendLocalConsole("[Output truncated at 128 KB]\n");
-            }
-          } else if (event.type === "complete") {
-            setLocalResult(event.result);
-            setLocalConsoleStatus(event.result.success ? "success" : "failed");
-          }
-        },
-      );
-      for (const stage of responseResult.stages) {
-        const state = stage.code === 0 ? "passed" : "failed";
-        setLogs((current) => [
-          ...current,
-          `${stage.name} ${state} (${stage.command}, exit ${stage.code ?? "unknown"}).`,
-        ]);
-      }
-      if (!responseResult.stages.length) {
-        setLogs((current) => [
-          ...current,
-          `The local agent did not run a ${label} command.`,
-        ]);
-      }
-      if (!responseResult.success) {
-        setLocalConsoleStatus("failed");
-        setLogs((current) => [
-          ...current,
-          `Local ${label} failed. See the command output below.`,
-        ]);
-        showModal(
-          "warning",
-          `Local ${label} did not pass`,
-          `The local ${label} operation did not succeed. Review the command output for details.`,
-        );
-      } else {
-        showModal(
-          "success",
-          `Local ${label} complete`,
-          `The local ${label} operation completed successfully.`,
-        );
-      }
-    } catch (cause) {
-      const message =
-        cause instanceof Error ? cause.message : `Local ${label} failed.`;
-      setLocalConsoleStatus("failed");
-      appendLocalConsole(`\nERROR: ${message}\n`);
-      setLocalAgentError(message);
-      setLogs((current) => [...current, `ERROR: ${message}`]);
-    } finally {
-      setLocalAction(null);
-    }
-  }
-
-  // Copy the current saved code artifact into the selected Local Agent workspace path.
-  async function syncGeneratedFiles() {
-    if (
-      !selected ||
-      !localAgentInfo ||
-      !generatedFiles.length ||
-      syncingGeneratedFiles ||
-      localAction
-    ) {
-      return;
-    }
-
-    const localPath = `projects/${selected.id}`;
-    if (
-      !(await confirmModal(
-        "Sync files to PC",
-        `Copy ${generatedFiles.length} generated files to ${localAgentInfo.workspaceRoot}\\${localPath.replaceAll("/", "\\")}? Matching files in this Codevia project folder will be overwritten.`,
-        "Sync files",
-      ))
-    ) {
-      return;
-    }
-
-    setSyncingGeneratedFiles(true);
-    setLocalAgentError(null);
-    try {
-      const synced = await api.localAgent.syncProject(
-        localAgentToken,
-        localPath,
-        generatedFiles,
-      );
-      setWorkspaceEditorFile(null);
-      setWorkspaceEditorDraft("");
-      await loadWorkspaceDirectory(synced.path);
-      setLogs((current) => [
-        ...current,
-        `Copied ${synced.files} generated files to ${synced.path} on ${localAgentInfo.machine}. The folder is open in Local workspace files.`,
-      ]);
-      showModal(
-        "success",
-        "Files synced to PC",
-        `Copied ${synced.files} files to ${synced.path}.`,
-      );
-    } catch (cause) {
-      const message =
-        cause instanceof Error
-          ? cause.message
-          : "Could not copy generated files to your PC.";
-      setLocalAgentError(message);
-      setLogs((current) => [...current, `ERROR: ${message}`]);
-    } finally {
-      setSyncingGeneratedFiles(false);
-    }
-  }
-
-  // Download the saved project as a ZIP without requiring a Local Agent connection.
-  async function downloadProjectZip() {
-    if (!selected || !generatedFiles.length || downloadingProjectZip) return;
-
-    setDownloadingProjectZip(true);
-    try {
-      await new Promise<void>((resolve) =>
-        window.requestAnimationFrame(() => resolve()),
-      );
-
-      const projectFolder =
-        selected.name
-          ?.normalize("NFKD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .replace(/[^a-zA-Z0-9._-]+/g, "-")
-          .replace(/^[.-]+|[.-]+$/g, "")
-          .slice(0, 80) || selected.id;
-      const fileTree: Record<string, Record<string, Uint8Array>> = {
-        [projectFolder]: Object.create(null) as Record<string, Uint8Array>,
-      };
-      const seenPaths = new Set<string>();
-
-      for (const file of generatedFiles) {
-        if (
-          !file ||
-          typeof file.path !== "string" ||
-          typeof file.content !== "string"
-        ) {
-          throw new Error("The saved project contains an invalid file.");
-        }
-        const relativePath = file.path.replaceAll("\\", "/");
-        const segments = relativePath.split("/");
-        if (
-          !relativePath ||
-          relativePath.startsWith("/") ||
-          /^[a-zA-Z]:/.test(relativePath) ||
-          segments.some(
-            (segment: string) =>
-              !segment ||
-              segment === "." ||
-              segment === ".." ||
-              /[\u0000-\u001f]/.test(segment),
-          )
-        ) {
-          throw new Error(
-            `The saved project has an unsafe file path: ${file.path}`,
-          );
-        }
-
-        const archivePath = segments.join("/");
-        const pathKey = archivePath.toLowerCase();
-        if (seenPaths.has(pathKey)) {
-          throw new Error(
-            `The saved project has a duplicate file: ${file.path}`,
-          );
-        }
-        seenPaths.add(pathKey);
-        fileTree[projectFolder][archivePath] = strToU8(file.content);
-      }
-
-      const archive = zipSync(fileTree, { level: 6 });
-      const blob = new Blob([archive], { type: "application/zip" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${projectFolder}.zip`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setLogs((current) => [
-        ...current,
-        `Downloaded ${generatedFiles.length} project files as ${link.download}.`,
-      ]);
-    } catch (cause) {
-      const message =
-        cause instanceof Error
-          ? cause.message
-          : "Could not create a ZIP download for this project.";
-      setLogs((current) => [...current, `ERROR: ${message}`]);
-      showModal("error", "Project download failed", message);
-    } finally {
-      setDownloadingProjectZip(false);
-    }
-  }
-
-  // Read the active GitHub link in the shape expected by Local Agent requests.
-  function linkedGitHubRepository() {
-    if (!selected?.githubOwner || !selected?.githubRepository) return null;
-    return {
-      owner: selected.githubOwner as string,
-      repository: selected.githubRepository as string,
-      branch: (selected.githubBranch || "main") as string,
-    };
-  }
-
-  // Resolve the user-selected path, saved path, or default project workspace path.
-  function currentGitHubPath() {
-    return (
-      githubLocalPath.trim() ||
-      selected?.localPath ||
-      (selected ? `projects/${selected.id}-github` : "")
-    );
-  }
-
-  // Reload the selected project so persisted repository or sync state is reflected.
-  async function refreshSelectedProject() {
-    if (!selected) return;
-    const [projectResponse, projectsResponse] = await Promise.all([
-      api.project(selected.id),
-      api.projects(),
-    ]);
-    setSelected(projectResponse.project);
-    setProjects(projectsResponse.projects);
-  }
-
-  // Connect the repository currently selected in the writable-repository list.
-  async function connectSelectedGitHubRepository() {
-    if (!selected || !githubRepositorySelection || githubBusy) return;
-    const [ownerName, ...repositoryParts] =
-      githubRepositorySelection.split("/");
-    const repository = repositoryParts.join("/");
-    if (!ownerName || !repository) return;
-
-    setGitHubBusy("connect");
-    setGitHubError(null);
-    try {
-      await api.connectGitHubRepository(selected.id, ownerName, repository);
-      setGitHubLocalPath(
-        selected.localPath || `projects/${selected.id}-github`,
-      );
-      await refreshSelectedProject();
-      setLogs((current) => [
-        ...current,
-        `Connected ${githubRepositorySelection} to "${selected.name}".`,
-      ]);
-      showModal(
-        "success",
-        "Repository connected",
-        `Connected ${githubRepositorySelection} to "${selected.name}".`,
-      );
-    } catch (cause) {
-      setGitHubError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not connect this repository.",
-      );
-    } finally {
-      setGitHubBusy(null);
-    }
-  }
-
-  // Create a GitHub repository using the chosen name and visibility.
-  async function createGitHubRepository() {
-    if (!selected || !githubNewRepository.trim() || githubBusy) return;
-    setGitHubBusy("create");
-    setGitHubError(null);
-    try {
-      const response = await api.createGitHubRepository(
-        selected.id,
-        githubNewRepository.trim(),
-        selected.description || `Created with Codevia AI: ${selected.name}`,
-        githubNewRepositoryPrivate,
-      );
-      setGitHubLocalPath(
-        selected.localPath || `projects/${selected.id}-github`,
-      );
-      await refreshSelectedProject();
-      await refreshGitHubRepositories();
-      setLogs((current) => [
-        ...current,
-        `Created and connected ${response.repository.private ? "private" : "public"} repository ${response.repository.fullName}.`,
-      ]);
-      showModal(
-        "success",
-        `${response.repository.private ? "Private" : "Public"} repository created`,
-        `Created and connected ${response.repository.fullName}.`,
-      );
-    } catch (cause) {
-      setGitHubError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not create a GitHub repository.",
-      );
-    } finally {
-      setGitHubBusy(null);
-    }
-  }
-
-  // Clone the linked repository into a new Local Agent workspace folder.
-  async function cloneGitHubRepository() {
-    const repository = linkedGitHubRepository();
-    const path = currentGitHubPath();
-    if (!selected || !repository || !localAgentInfo || !path || githubBusy)
-      return;
-    if (
-      !(await confirmModal(
-        "Clone GitHub repository",
-        `Clone https://github.com/${repository.owner}/${repository.repository} into ${localAgentInfo.workspaceRoot}\\${path.replaceAll("/", "\\")}? The destination must not already exist. Git uses the credentials configured on this PC; Codevia will not send your GitHub token to the Local Agent.`,
-        "Clone repository",
-      ))
-    ) {
-      return;
-    }
-
-    setGitHubBusy("clone");
-    setGitHubError(null);
-    try {
-      const result = await api.localAgent.cloneGitHubRepository(
-        localAgentToken,
-        {
-          ...repository,
-          path,
-        },
-      );
-      await api.updateGitHubSync(selected.id, result.path, "CONNECTED");
-      setGitHubLocalPath(result.path);
-      setWorkspaceEditorFile(null);
-      setWorkspaceEditorDraft("");
-      await Promise.all([
-        loadWorkspaceDirectory(result.path),
-        refreshSelectedProject(),
-      ]);
-      setLogs((current) => [
-        ...current,
-        `Cloned ${repository.owner}/${repository.repository} to ${result.path}.`,
-      ]);
-      showModal(
-        "success",
-        "Repository cloned",
-        `Cloned ${repository.owner}/${repository.repository} to ${result.path}.`,
-      );
-    } catch (cause) {
-      const message =
-        cause instanceof Error
-          ? cause.message
-          : "Could not clone the GitHub repository.";
-      setGitHubError(message);
-      setLogs((current) => [...current, `ERROR: ${message}`]);
-    } finally {
-      setGitHubBusy(null);
-    }
-  }
-
-  // Fast-forward the local branch only when there are no uncommitted changes.
-  async function pullGitHubRepository() {
-    const repository = linkedGitHubRepository();
-    const path = currentGitHubPath();
-    if (!selected || !repository || !localAgentInfo || !path || githubBusy)
-      return;
-    if (
-      !(await confirmModal(
-        "Pull from GitHub",
-        `Pull the latest ${repository.branch} branch into ${path}? Pull is allowed only when the local repository has no uncommitted changes.`,
-        "Pull latest",
-      ))
-    ) {
-      return;
-    }
-
-    setGitHubBusy("pull");
-    setGitHubError(null);
-    try {
-      const result = await api.localAgent.pullGitHubRepository(
-        localAgentToken,
-        {
-          ...repository,
-          path,
-        },
-      );
-      await api.updateGitHubSync(selected.id, result.path, "CLEAN");
-      await Promise.all([
-        loadWorkspaceDirectory(result.path),
-        refreshSelectedProject(),
-      ]);
-      setLogs((current) => [
-        ...current,
-        `Pulled ${repository.owner}/${repository.repository}: ${result.output}`,
-      ]);
-      showModal(
-        "success",
-        "Pull complete",
-        result.output || `Pulled ${repository.owner}/${repository.repository}.`,
-      );
-    } catch (cause) {
-      const message =
-        cause instanceof Error ? cause.message : "Could not pull from GitHub.";
-      setGitHubError(message);
-      setLogs((current) => [...current, `ERROR: ${message}`]);
-    } finally {
-      setGitHubBusy(null);
-    }
-  }
-
-  // Optionally configure Git, then stage, commit, and push reviewed workspace changes.
-  async function pushGitHubRepository(initializeRepository = false) {
-    const repository = linkedGitHubRepository();
-    const path = currentGitHubPath();
-    if (!selected || !repository || !localAgentInfo || !path || githubBusy)
-      return;
-    if (
-      !(await confirmModal(
-        initializeRepository
-          ? "Initialize and push to GitHub"
-          : "Commit and push to GitHub",
-        `${initializeRepository ? `Configure or initialize Git in ${path}, then ` : ""}${generatedFiles.length ? `copy ${generatedFiles.length} saved Codevia files into ${path} (matching files will be overwritten), then ` : ""}stage and commit all changes in ${path} and push them to ${repository.owner}/${repository.repository} (${repository.branch})? Secret environment files and common private keys are blocked. Review your project before publishing.`,
-        initializeRepository ? "Initialize & push" : "Commit & push",
-      ))
-    ) {
-      return;
-    }
-
-    setGitHubBusy("push");
-    setGitHubError(null);
-    try {
-      if (generatedFiles.length) {
-        await api.localAgent.syncProject(localAgentToken, path, generatedFiles);
-      }
-      if (initializeRepository) {
-        await api.localAgent.initializeGitHubRepository(localAgentToken, {
-          ...repository,
-          path,
-        });
-      }
-      const result = await api.localAgent.pushGitHubRepository(
-        localAgentToken,
-        {
-          ...repository,
-          path,
-          message:
-            githubCommitMessage.trim() || `Sync ${selected.name} from Codevia`,
-        },
-      );
-      await api.updateGitHubSync(selected.id, result.path, "CLEAN");
-      setWorkspaceEditorFile(null);
-      setWorkspaceEditorDraft("");
-      await Promise.all([
-        loadWorkspaceDirectory(result.path),
-        refreshSelectedProject(),
-      ]);
-      showModal(
-        "success",
-        "Push complete",
-        result.commit ||
-          result.output ||
-          `Pushed ${repository.owner}/${repository.repository}.`,
-      );
-      setLogs((current) => [
-        ...current,
-        `Pushed ${repository.owner}/${repository.repository}: ${result.commit || result.output}`,
-      ]);
-    } catch (cause) {
-      const message =
-        cause instanceof Error ? cause.message : "Could not push to GitHub.";
-      setGitHubError(message);
-      setLogs((current) => [...current, `ERROR: ${message}`]);
-    } finally {
-      setGitHubBusy(null);
-    }
-  }
-
-  // Load a project and reset project-specific editor and operation state.
+  // Load a project and reset project-specific operation state.
   async function selectProject(projectId: string) {
     try {
       const response = await api.project(projectId);
       setSelected(response.project);
       setRenamingProject(false);
-      setGitHubLocalPath(response.project.localPath || "");
       setPrompt("");
       setChatMessages([]);
       resetGeneration();
@@ -2287,30 +875,8 @@ function App({ user }: { user: User }) {
     }
   }
 
-  // Write the selected project's generated files to a PC folder without any
-  // Local Agent, using the browser folder picker.
-  async function saveGeneratedFilesToLocalPc(): Promise<boolean> {
-    if (!generatedFiles.length) return false;
-    const ok = await saveGeneratedFilesToLocalPcGeneric(
-      generatedFiles,
-      selected?.name || "devforge-project",
-    );
-    if (ok) {
-      setLogs((current) => [
-        ...current,
-        `Saved ${generatedFiles.length} generated file(s) to a local folder on your PC.`,
-      ]);
-      showModal(
-        "success",
-        "Files saved to PC",
-        `Wrote ${generatedFiles.length} file(s) into the folder you selected.`,
-      );
-    }
-    return ok;
-  }
-
   // Every AI process runs from chat: plain questions are answered, and
-  // requests like "generate...", "modify...", "review...", or "build/test"
+  // requests like "generate...", "modify...", or "review..."
   // trigger the matching Codevia workflow and report each step in the chat.
   async function sendChatMessage() {
     const question = chatInput.trim();
@@ -2411,52 +977,6 @@ function App({ user }: { user: User }) {
         );
         return;
       }
-      if (intent === "connect-agent") {
-        say("Connecting the Local Agent on this PC…");
-        await connectLocalAgent();
-        say(
-          localAgentInfo
-            ? `Connected to ${localAgentInfo.machine} (${localAgentInfo.platform}). Workspace: ${localAgentInfo.workspaceRoot}`
-            : "Could not connect the Local Agent. Install or update it from the Local Agent install guide, then try again.",
-        );
-        return;
-      }
-      if (intent === "disconnect-agent") {
-        disconnectLocalAgent();
-        say(
-          "Disconnected the Local Agent from this browser. Build, test, sync, and GitHub operations are paused until you connect again.",
-        );
-        return;
-      }
-      if (intent === "build" || intent === "test") {
-        if (!localAgentInfo) {
-          say(
-            `A Local Agent connection is required to run ${intent === "build" ? "a build" : "tests"} on your PC. Ask me to "connect the agent" first, or just ask for the ${intent === "build" ? "build" : "test"} strategy instead.`,
-          );
-        } else {
-          say(`Starting the local ${intent} workflow…`);
-          await runLocalAction(intent);
-          say(
-            `Local ${intent} finished. Output is in the command console panel; ask me to analyze any errors you see.`,
-          );
-        }
-        // Fall through to the AI answer for follow-up guidance below.
-      }
-      if (intent === "save") {
-        if (!generatedFiles.length) {
-          say("There are no generated files to save yet.");
-          return;
-        }
-        say("Choose a local folder in the browser dialog to save the files…");
-        const saved = await saveGeneratedFilesToLocalPc();
-        say(
-          saved
-            ? `Saved ${generatedFiles.length} file(s) to the folder you selected on your PC.`
-            : "Folder save was cancelled or is not supported in this browser. Use “Download ZIP” instead — it needs no special permission.",
-        );
-        return;
-      }
-
       // Plain assistant question.
       const response = await api.chat(
         selected.id,
@@ -2525,7 +1045,7 @@ function App({ user }: { user: User }) {
     }
   }
 
-  // Derive the current saved code, plans, and review data for the workspace panels.
+  // Derive the current saved code and review data for the chat panels.
   const artifacts = Array.isArray(selected?.artifacts)
     ? selected.artifacts
     : [];
@@ -2534,28 +1054,6 @@ function App({ user }: { user: User }) {
   );
   const codeContent = codeArtifact?.content;
   const generatedFiles = Array.isArray(codeContent) ? codeContent : [];
-  const buildDiagnostics = parseBuildDiagnostics(localResult);
-  const selectedWorkspacePath = selected ? `projects/${selected.id}` : "";
-  const workspaceMatchesSelectedProject =
-    workspaceListing?.path === selectedWorkspacePath ||
-    Boolean(
-      selectedWorkspacePath &&
-      workspaceListing?.path.startsWith(`${selectedWorkspacePath}/`),
-    );
-  const editorLineCount = Math.max(1, workspaceEditorDraft.split("\n").length);
-  const editorFileName = workspaceEditorFile?.path.split(/[\\/]/).at(-1) || "";
-  const editorLanguage =
-    editorFileName.split(".").at(-1)?.toUpperCase() || "TEXT";
-  const editorFileDiagnostics = buildDiagnostics.filter((diagnostic) => {
-    if (!diagnostic.file || !workspaceEditorFile) return false;
-    const errorPath = normalizeDiagnosticPath(diagnostic.file);
-    const editorPath = normalizeDiagnosticPath(workspaceEditorFile.path);
-    return (
-      errorPath === editorPath ||
-      errorPath.endsWith(`/${editorPath}`) ||
-      editorPath.endsWith(`/${errorPath}`)
-    );
-  });
   const reviewArtifacts = artifacts.filter(
     (artifact: any) =>
       artifact.type === "REVIEW" &&
@@ -2567,7 +1065,7 @@ function App({ user }: { user: User }) {
     ? reviewContent.findings
     : [];
 
-  // Render the project sidebar, artifact workspace, Local Agent, and GitHub panels.
+  // Render the chat history sidebar and the AI chat workspace.
   return (
     <div className="h-screen flex flex-col bg-slate-950">
       {/* Global session status and sign-out controls. */}
@@ -2588,11 +1086,6 @@ function App({ user }: { user: User }) {
           >
             User guide
           </a>
-          <span
-            className={localAgentInfo ? "text-emerald-400" : "text-amber-400"}
-          >
-            ● Local Agent {localAgentInfo ? "Connected" : "Not connected"}
-          </span>
           <span className="text-slate-400">
             {user.githubUsername || user.email}
           </span>
@@ -2616,71 +1109,118 @@ function App({ user }: { user: User }) {
         </div>
       )}
 
-      <div className="flex-1 grid grid-cols-[250px_1fr_350px] min-h-0">
-        {/* Project navigation exposes distinct remove-import and permanent-delete actions. */}
-        <aside className="border-r border-slate-800 p-4 overflow-auto">
-          <button
-            onClick={create}
-            className="w-full bg-indigo-600 rounded-lg py-2 mb-5"
-          >
-            + New Project
-          </button>
-          <div className="text-xs uppercase text-slate-500 mb-2">Projects</div>
-          {projects.map((project) => {
-            const isImportedProject =
-              project.stack === "Imported project" &&
-              project.description?.startsWith("Imported from local workspace:");
-            const actionDisabled =
-              deletingProjectId !== null || removingImportedProjectId !== null;
-
-            return (
-              <div
-                key={project.id}
-                className={`mb-1 rounded-lg ${selected?.id === project.id ? "bg-slate-800" : "hover:bg-slate-900"}`}
-              >
-                <button
-                  onClick={() => void selectProject(project.id)}
-                  className="block w-full rounded-t-lg p-3 text-left"
+      <div className="flex-1 grid grid-cols-[260px_1fr_360px] min-h-0">
+        {/* ChatGPT-style chat history: every project is one saved conversation. */}
+        <aside className="border-r border-slate-800 bg-slate-950/60 flex min-h-0 flex-col">
+          <div className="p-3">
+            <button
+              onClick={create}
+              className="w-full rounded-lg border border-slate-700 px-3 py-2.5 text-sm font-medium text-slate-200 transition hover:border-indigo-400 hover:text-white"
+            >
+              + New chat
+            </button>
+          </div>
+          <div className="px-4 pb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            Chat history
+          </div>
+          <nav className="flex-1 space-y-1 overflow-auto px-2 pb-4" aria-label="Chat history">
+            {projects.map((project) => {
+              const isActive = selected?.id === project.id;
+              const actionDisabled =
+                deletingProjectId !== null || removingImportedProjectId !== null;
+              return (
+                <div
+                  key={project.id}
+                  className={`group rounded-lg transition ${
+                    isActive ? "bg-slate-800" : "hover:bg-slate-900"
+                  }`}
                 >
-                  <div>{project.name}</div>
-                  <div className="mt-1 text-xs text-slate-500">
-                    {project.status}
-                  </div>
-                </button>
-                {isImportedProject && (
                   <button
-                    type="button"
-                    disabled={actionDisabled}
-                    onClick={() => void removeImportedProject(project)}
-                    className="block w-full px-3 pb-1 text-left text-xs text-slate-500 transition hover:text-amber-300 disabled:cursor-wait disabled:opacity-50"
-                    aria-label={`Remove imported ${project.name} from Codevia`}
+                    onClick={() => void selectProject(project.id)}
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left"
+                    aria-current={isActive ? "true" : undefined}
                   >
-                    {removingImportedProjectId === project.id
-                      ? "Removing..."
-                      : "Remove imported project"}
+                    <span
+                      className="shrink-0 text-xs text-slate-500"
+                      aria-hidden="true"
+                    >
+                      ▸
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm text-slate-200">
+                      {project.name}
+                    </span>
+                    <span
+                      className={`shrink-0 text-[10px] uppercase ${
+                        project.status === "FAILED"
+                          ? "text-red-300"
+                          : project.status === "GENERATING"
+                            ? "text-amber-300"
+                            : "text-emerald-300/80"
+                      }`}
+                    >
+                      {project.status === "READY" ? "" : project.status}
+                    </span>
                   </button>
-                )}
-                <button
-                  type="button"
-                  disabled={actionDisabled}
-                  onClick={() => void deleteProject(project)}
-                  className="block w-full rounded-b-lg px-3 pb-2 text-left text-xs text-slate-500 transition hover:text-red-300 disabled:cursor-wait disabled:opacity-50"
-                  aria-label={`Delete ${project.name}`}
-                >
-                  {deletingProjectId === project.id
-                    ? "Deleting..."
-                    : "Delete project"}
-                </button>
-              </div>
-            );
-          })}
+                  {isActive && (
+                    <div className="flex gap-1 px-3 pb-2">
+                      <button
+                        type="button"
+                        disabled={actionDisabled}
+                        onClick={() => {
+                          setRenameDraft(project.name);
+                          setRenamingProject(true);
+                        }}
+                        className="rounded-md border border-slate-700 px-2 py-1 text-[11px] text-slate-300 transition hover:border-indigo-400 disabled:opacity-50"
+                        aria-label={`Rename ${project.name}`}
+                      >
+                        Rename
+                      </button>
+                      {project.stack === "Imported project" &&
+                        project.description?.startsWith(
+                          "Imported from local workspace:",
+                        ) && (
+                          <button
+                            type="button"
+                            disabled={actionDisabled}
+                            onClick={() => void removeImportedProject(project)}
+                            className="rounded-md border border-slate-700 px-2 py-1 text-[11px] text-slate-400 transition hover:border-amber-400 hover:text-amber-300 disabled:opacity-50"
+                            aria-label={`Remove imported ${project.name} from Codevia`}
+                          >
+                            {removingImportedProjectId === project.id
+                              ? "Removing..."
+                              : "Remove"}
+                          </button>
+                        )}
+                      <button
+                        type="button"
+                        disabled={actionDisabled}
+                        onClick={() => void deleteProject(project)}
+                        className="rounded-md border border-slate-700 px-2 py-1 text-[11px] text-slate-400 transition hover:border-red-400 hover:text-red-300 disabled:opacity-50"
+                        aria-label={`Delete ${project.name}`}
+                      >
+                        {deletingProjectId === project.id ? "Deleting..." : "Delete"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {!projects.length && (
+              <p className="px-3 py-2 text-sm text-slate-500">
+                No chats yet. Start a new chat to begin.
+              </p>
+            )}
+          </nav>
+          <div className="border-t border-slate-800 px-3 py-3 text-xs text-slate-500">
+            Signed in as {user.githubUsername || user.email}
+          </div>
         </aside>
 
-        {/* Selected project editor, saved artifacts, and local development tools. */}
+        {/* Selected chat workspace: project review findings and provider settings. */}
         <main className="min-w-0 overflow-auto p-6">
           {!selected ? (
             <div className="h-full grid place-items-center text-slate-500">
-              Create a project to begin.
+              Start a new chat to begin.
             </div>
           ) : (
             <>
@@ -2740,382 +1280,6 @@ function App({ user }: { user: User }) {
                   {selected.status}
                 </span>
               </div>
-
-              {/* Local Agent connection is the first control on the page. */}
-              <div className="mt-6 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-100">
-                      Local Agent
-                    </h3>
-                    <p className="mt-1 text-xs leading-5 text-slate-400">
-                      Connect the agent on this PC to import, edit, build, test,
-                      and sync project files. It stays local.
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => void connectLocalAgent()}
-                      disabled={localAgentConnecting}
-                      className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-200 hover:border-indigo-400"
-                    >
-                      {localAgentConnecting
-                        ? "Starting and connecting..."
-                        : localAgentInfo
-                          ? "Reconnect agent"
-                          : "Connect agent"}
-                    </button>
-                    {localAgentInfo && (
-                      <button
-                        onClick={() => void disconnectLocalAgent()}
-                        className="rounded-lg border border-red-500/40 px-4 py-2 text-sm text-red-200 hover:border-red-400"
-                      >
-                        Disconnect agent
-                      </button>
-                    )}
-                  </div>
-                </div>
-                {localAgentError && (
-                  <p className="mt-3 text-xs text-amber-300">
-                    {localAgentError}{" "}
-                    <a
-                      href="/guide"
-                      className="underline underline-offset-2 hover:text-amber-200"
-                    >
-                      Open setup guide
-                    </a>
-                  </p>
-                )}
-                {localAgentInfo && (
-                  <p className="mt-3 text-xs text-emerald-300">
-                    Connected to {localAgentInfo.machine} (
-                    {localAgentInfo.platform}). Workspace:{" "}
-                    {localAgentInfo.workspaceRoot}
-                  </p>
-                )}
-              </div>
-
-              {/* Workspace editor renders only when a workspace folder is
-                  open through the agent; not while idle without a project. */}
-              {workspaceListing && (
-              <section
-                className="mt-5 glass overflow-hidden rounded-2xl"
-                aria-label="Local code editor and workspace browser"
-                id="local-workspace-editor"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-4 py-3">
-                  <div>
-                    <h3 className="font-semibold">Code Editor</h3>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {workspaceListing
-                        ? `${localAgentInfo?.workspaceRoot}${workspaceListing.path ? `\\${workspaceListing.path.replaceAll("/", "\\")}` : ""}`
-                        : "Connect the Local Agent to edit files on your PC."}
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    {workspaceListing?.parent !== null &&
-                      workspaceListing?.parent !== undefined && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void browseWorkspaceDirectory(
-                              workspaceListing.parent!,
-                            )
-                          }
-                          disabled={workspaceEntriesLoading}
-                          className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:border-indigo-400 disabled:opacity-50"
-                        >
-                          Up
-                        </button>
-                      )}
-                    {workspaceMatchesSelectedProject && (
-                      <button
-                        type="button"
-                        onClick={() => void runLocalAction("build", false)}
-                        disabled={
-                          !localAgentInfo ||
-                          Boolean(localAction) ||
-                          !generatedFiles.length
-                        }
-                        title="Build the existing local project without syncing over your edits."
-                        className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:border-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {localAction === "build"
-                          ? "Building..."
-                          : "Build edited files"}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void loadWorkspaceDirectory(
-                          workspaceListing?.path || "",
-                        )
-                      }
-                      disabled={!localAgentInfo || workspaceEntriesLoading}
-                      className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:border-indigo-400 disabled:opacity-50"
-                    >
-                      {workspaceEntriesLoading ? "Loading..." : "Refresh"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void saveWorkspaceFile()}
-                      disabled={
-                        !workspaceEditorFile ||
-                        workspaceEditorDraft === workspaceEditorFile.content ||
-                        workspaceSaving
-                      }
-                      className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {workspaceSaving ? "Saving..." : "Save to PC"}
-                    </button>
-                  </div>
-                </div>
-                {buildDiagnostics.length > 0 && (
-                  <div
-                    className="border-b border-slate-800 bg-red-950/15 px-4 py-3"
-                    aria-label="Build diagnostics"
-                  >
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <h4 className="text-xs font-semibold uppercase tracking-wide text-red-200">
-                        Build diagnostics
-                      </h4>
-                      <span className="text-[11px] text-slate-400">
-                        {buildDiagnostics.length} issue
-                        {buildDiagnostics.length === 1 ? "" : "s"}
-                      </span>
-                    </div>
-                    <div className="max-h-48 space-y-1 overflow-auto">
-                      {buildDiagnostics.map((diagnostic, index) => (
-                        <button
-                          type="button"
-                          key={`${diagnostic.file}-${diagnostic.line}-${diagnostic.message}-${index}`}
-                          onClick={() => void openBuildDiagnostic(diagnostic)}
-                          disabled={!diagnostic.file}
-                          title={
-                            diagnostic.file
-                              ? "Open this source file in the editor."
-                              : "This error does not identify a source file."
-                          }
-                          className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-red-400/10 disabled:cursor-default disabled:hover:bg-transparent"
-                        >
-                          <span className="mt-0.5 shrink-0 text-[10px] font-bold uppercase text-red-300">
-                            {diagnostic.severity}
-                          </span>
-                          <span className="min-w-0 flex-1 text-xs leading-5 text-slate-200">
-                            {diagnostic.file && (
-                              <span className="mr-2 font-mono text-indigo-200">
-                                {diagnostic.file}
-                                {diagnostic.line ? `:${diagnostic.line}` : ""}
-                                {diagnostic.column
-                                  ? `:${diagnostic.column}`
-                                  : ""}
-                              </span>
-                            )}
-                            {diagnostic.message}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                <div className="grid min-h-[560px] lg:grid-cols-[minmax(240px,0.65fr)_minmax(0,1.65fr)]">
-                  <div
-                    id="workspace-explorer-list"
-                    className="max-h-[650px] overflow-auto border-b border-slate-800 p-3 lg:border-b-0 lg:border-r"
-                  >
-                    {!localAgentInfo ? (
-                      <p className="p-2 text-sm text-slate-500">
-                        Connect the Local Agent to view your workspace.
-                      </p>
-                    ) : workspaceEntriesLoading && !workspaceListing ? (
-                      <p className="p-2 text-sm text-slate-500">
-                        Loading workspace files...
-                      </p>
-                    ) : !workspaceListing?.entries.length ? (
-                      <p className="p-2 text-sm text-slate-500">
-                        This folder is empty.
-                      </p>
-                    ) : (
-                      <div className="space-y-1 font-mono text-xs">
-                        {workspaceListing.entries.map((entry) => (
-                          <button
-                            type="button"
-                            key={entry.path}
-                            onClick={() =>
-                              entry.type === "directory"
-                                ? void browseWorkspaceDirectory(entry.path)
-                                : void openWorkspaceFile(entry)
-                            }
-                            disabled={
-                              workspaceEntriesLoading ||
-                              (entry.type === "file" &&
-                                entry.editable === false)
-                            }
-                            title={
-                              entry.type === "file" && entry.editable === false
-                                ? "Files larger than 1 MB are not editable in the browser."
-                                : entry.path
-                            }
-                            className={`block w-full truncate rounded-md px-2 py-2 text-left ${
-                              workspaceEditorFile?.path === entry.path
-                                ? "bg-indigo-500/15 text-indigo-200"
-                                : entry.editable === false
-                                  ? "cursor-not-allowed text-slate-600"
-                                  : "text-slate-300 hover:bg-slate-800"
-                            }`}
-                          >
-                            <span
-                              className="mr-2 text-slate-500"
-                              aria-hidden="true"
-                            >
-                              {entry.type === "directory" ? "▸" : "·"}
-                            </span>
-                            {entry.name}
-                            {entry.type === "file" && (
-                              <span className="float-right text-slate-600">
-                                {entry.size !== undefined
-                                  ? `${Math.ceil(entry.size / 1024)} KB`
-                                  : ""}
-                              </span>
-                            )}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex min-h-[560px] min-w-0 flex-col bg-[#080d17]">
-                    {workspaceEditorFile ? (
-                      <>
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/80 px-3 py-2">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <span className="rounded bg-indigo-400/10 px-2 py-1 text-[10px] font-bold tracking-wide text-indigo-200">
-                              {editorLanguage}
-                            </span>
-                            <span className="truncate font-mono text-xs text-slate-200">
-                              {workspaceEditorFile.path}
-                            </span>
-                          </div>
-                          <span
-                            className={`shrink-0 text-[11px] ${
-                              workspaceEditorDraft !==
-                              workspaceEditorFile.content
-                                ? "text-amber-300"
-                                : "text-slate-500"
-                            }`}
-                          >
-                            {workspaceEditorDraft !==
-                            workspaceEditorFile.content
-                              ? "● Unsaved"
-                              : "Saved"}
-                          </span>
-                        </div>
-                        <div className="flex min-h-0 flex-1 overflow-hidden">
-                          <div
-                            ref={editorGutterRef}
-                            aria-hidden="true"
-                            className="w-14 shrink-0 overflow-hidden border-r border-slate-800/80 bg-[#070b12] py-4 text-right font-mono text-xs leading-6 text-slate-600"
-                          >
-                            {Array.from(
-                              { length: editorLineCount },
-                              (_, index) => {
-                                const line = index + 1;
-                                const hasIssue = editorFileDiagnostics.some(
-                                  (diagnostic) => diagnostic.line === line,
-                                );
-                                return (
-                                  <div
-                                    key={line}
-                                    className={`h-6 px-3 ${
-                                      hasIssue
-                                        ? "bg-red-400/10 text-red-300"
-                                        : line === editorCursor.line
-                                          ? "text-indigo-300"
-                                          : ""
-                                    }`}
-                                  >
-                                    {line}
-                                  </div>
-                                );
-                              },
-                            )}
-                          </div>
-                          <textarea
-                            ref={workspaceEditorRef}
-                            aria-label={`Edit ${workspaceEditorFile.path}`}
-                            spellCheck={false}
-                            autoCapitalize="off"
-                            autoComplete="off"
-                            wrap="off"
-                            style={{ tabSize: 2 }}
-                            value={workspaceEditorDraft}
-                            onChange={(event) => {
-                              setWorkspaceEditorDraft(event.target.value);
-                              updateEditorCursor(event.target);
-                            }}
-                            onClick={(event) =>
-                              updateEditorCursor(event.currentTarget)
-                            }
-                            onKeyUp={(event) =>
-                              updateEditorCursor(event.currentTarget)
-                            }
-                            onScroll={(event) => {
-                              if (editorGutterRef.current) {
-                                editorGutterRef.current.scrollTop =
-                                  event.currentTarget.scrollTop;
-                              }
-                            }}
-                            onKeyDown={(event) => {
-                              if (event.key !== "Tab") return;
-                              event.preventDefault();
-                              const editor = event.currentTarget;
-                              editor.setRangeText(
-                                "  ",
-                                editor.selectionStart,
-                                editor.selectionEnd,
-                                "end",
-                              );
-                              setWorkspaceEditorDraft(editor.value);
-                              updateEditorCursor(editor);
-                            }}
-                            className="workspace-editor-textarea h-full min-h-[500px] min-w-0 flex-1 resize-none overflow-auto bg-transparent px-4 py-4 font-mono text-[13px] leading-6 text-slate-200 outline-none selection:bg-indigo-500/30 focus:ring-1 focus:ring-inset focus:ring-indigo-500/50"
-                          />
-                        </div>
-                        <div className="flex items-center justify-between gap-3 border-t border-slate-800 bg-slate-900/70 px-3 py-1.5 text-[10px] text-slate-500">
-                          <span>Local file · UTF-8</span>
-                          <span>
-                            Ln {editorCursor.line}, Col {editorCursor.column}
-                            {editorFileDiagnostics.length > 0 &&
-                              ` · ${editorFileDiagnostics.length} issue${editorFileDiagnostics.length === 1 ? "" : "s"}`}
-                          </span>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="grid flex-1 place-items-center p-6 text-center text-sm text-slate-500">
-                        <div>
-                          <div className="mb-2 text-lg text-slate-400">
-                            No file open
-                          </div>
-                          Choose a text file from Explorer, or run a build to
-                          inspect and open source diagnostics here.
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <div className="border-t border-slate-800 px-4 py-3">
-                  <p className="text-xs leading-5 text-slate-500">
-                    Build diagnostics can open their source file at the reported
-                    line. Save writes directly to the selected local file; use{" "}
-                    <span className="text-emerald-300">Build edited files</span>{" "}
-                    to compile local changes without syncing over them.
-                    Hidden/secret files, dependency folders, symlinks, binary
-                    files, and files over 1 MB are not editable here. Review
-                    your changes before saving.
-                  </p>
-                </div>
-              </section>
-              )}
 
               {/* Findings are tied to the code artifact reviewed by the latest run. */}
               {latestReview && (
@@ -3179,11 +1343,11 @@ function App({ user }: { user: User }) {
                 </section>
               )}
 
-              {/* One prompt supports initial generation and later modification requests. */}
+              {/* Chat settings: provider selection and API key management. */}
               <div className="mt-5 glass rounded-2xl p-4">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="text-sm font-semibold">
-                    AI Project Builder
+                    AI provider
                   </div>
                   <label className="flex items-center gap-2 text-xs text-slate-400">
                     AI provider
@@ -3412,399 +1576,11 @@ function App({ user }: { user: User }) {
                     </div>
                   </div>
                 </details>
-                {/* All generation/modification requests run from the AI Assistant
-                    chat on the right; no separate prompt or Generate button here. */}
-                {generatedFiles.length > 0 && (
-                  <div className="flex gap-2 mt-3">
-                    <button
-                      type="button"
-                      disabled={downloadingProjectZip}
-                      onClick={() => void downloadProjectZip()}
-                      className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-emerald-200 disabled:cursor-wait disabled:opacity-50"
-                      title="Download all saved project files as a ZIP. No Local Agent or pairing token required."
-                    >
-                      {downloadingProjectZip
-                        ? "Preparing ZIP..."
-                        : "Download ZIP"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isBusy || !generatedFiles.length}
-                      onClick={() => void saveGeneratedFilesToLocalPc()}
-                      className="rounded-lg border border-indigo-500/50 px-4 py-2 text-indigo-200 disabled:cursor-not-allowed disabled:opacity-50"
-                      title="Save the generated files directly into a folder on your PC. No Local Agent required."
-                    >
-                      Save to my PC
-                    </button>
-                  </div>
-                )}
-                {/* GitHub and import tools are inside the AI Project Builder panel below. */}
-                <div className="mt-5 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-                  {localAgentInfo && (
-                    <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end">
-                      <label className="flex-1 text-xs text-slate-400">
-                        Import a folder from this workspace
-                        <select
-                          value={localImportPath}
-                          onChange={(event) =>
-                            setLocalImportPath(event.target.value)
-                          }
-                          disabled={
-                            !workspaceProjects.length || importingProject
-                          }
-                          className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 outline-none focus:border-indigo-500 disabled:opacity-60"
-                        >
-                          {!workspaceProjects.length && (
-                            <option value="">No project folders found</option>
-                          )}
-                          {workspaceProjects.map((project) => (
-                            <option key={project.path} value={project.path}>
-                              {project.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => void importLocalProject()}
-                        disabled={!localImportPath || importingProject}
-                        className="rounded-lg border border-indigo-500/50 px-4 py-2 text-sm text-indigo-200 hover:border-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {importingProject
-                          ? "Importing..."
-                          : "Import local project"}
-                      </button>
-                    </div>
-                  )}
-                  {/* Git operations run on the PC; the server stores only remote metadata. */}
-                  <section
-                    className="mt-5 rounded-xl border border-slate-800 bg-slate-900/50 p-4"
-                    aria-label="GitHub synchronization"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <h3 className="text-sm font-semibold text-slate-100">
-                          GitHub synchronization
-                        </h3>
-                        <p className="mt-1 text-xs leading-5 text-slate-400">
-                          Connect a repository, clone or pull it to this PC,
-                          then commit and push local changes.
-                        </p>
-                      </div>
-                      <span className="rounded-full bg-slate-800 px-2.5 py-1 text-xs text-slate-300">
-                        {selected.githubOwner && selected.githubRepository
-                          ? `${selected.gitSyncStatus || "CONNECTED"} · ${selected.githubOwner}/${selected.githubRepository}`
-                          : "No repository connected"}
-                      </span>
-                      {selected.githubOwner && selected.githubRepository && (
-                        <button
-                          type="button"
-                          onClick={() => void disconnectGitHubRepository()}
-                          disabled={Boolean(githubBusy)}
-                          className="rounded-lg border border-red-500/40 px-3 py-1.5 text-xs text-red-200 hover:border-red-400 disabled:cursor-wait disabled:opacity-50"
-                        >
-                          {githubBusy === "disconnect"
-                            ? "Disconnecting..."
-                            : "Disconnect repository"}
-                        </button>
-                      )}
-                    </div>
-                    {selected.githubOwner && selected.githubRepository ? (
-                      <>
-                        <p className="mt-3 text-xs text-slate-400">
-                          Branch:{" "}
-                          <span className="text-slate-200">
-                            {selected.githubBranch}
-                          </span>
-                          {selected.lastSyncedAt && (
-                            <>
-                              {" "}
-                              · Last synced:{" "}
-                              {new Date(selected.lastSyncedAt).toLocaleString()}
-                            </>
-                          )}
-                        </p>
-                        <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-                          <label className="text-xs text-slate-400">
-                            Local workspace folder
-                            <input
-                              value={
-                                githubLocalPath ||
-                                selected.localPath ||
-                                `projects/${selected.id}-github`
-                              }
-                              onChange={(event) =>
-                                setGitHubLocalPath(event.target.value)
-                              }
-                              disabled={!localAgentInfo || Boolean(githubBusy)}
-                              placeholder={`projects/${selected.id}-github`}
-                              className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 outline-none focus:border-indigo-500 disabled:opacity-60"
-                            />
-                          </label>
-                          <label className="text-xs text-slate-400">
-                            Commit message
-                            <input
-                              value={githubCommitMessage}
-                              onChange={(event) =>
-                                setGitHubCommitMessage(event.target.value)
-                              }
-                              disabled={Boolean(githubBusy)}
-                              placeholder={`Sync ${selected.name} from Codevia`}
-                              maxLength={200}
-                              className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 outline-none focus:border-indigo-500 disabled:opacity-60"
-                            />
-                          </label>
-                        </div>
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            onClick={() => void cloneGitHubRepository()}
-                            disabled={!localAgentInfo || Boolean(githubBusy)}
-                            className="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-200 hover:border-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            {githubBusy === "clone"
-                              ? "Cloning..."
-                              : "Clone to PC"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void pullGitHubRepository()}
-                            disabled={!localAgentInfo || Boolean(githubBusy)}
-                            className="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-200 hover:border-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            {githubBusy === "pull"
-                              ? "Pulling..."
-                              : "Pull latest"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void pushGitHubRepository()}
-                            disabled={!localAgentInfo || Boolean(githubBusy)}
-                            className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            {githubBusy === "push"
-                              ? "Pushing..."
-                              : "Commit & push"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void pushGitHubRepository(true)}
-                            disabled={!localAgentInfo || Boolean(githubBusy)}
-                            className="rounded-lg border border-indigo-500/50 px-3 py-2 text-xs text-indigo-200 hover:border-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
-                            title="Initialize Git in this folder or attach the connected GitHub repository as its origin, then commit and push."
-                          >
-                            {githubBusy === "push"
-                              ? "Pushing..."
-                              : "Initialize & push"}
-                          </button>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
-                          <label className="flex-1 text-xs text-slate-400">
-                            Existing repository with write access
-                            <select
-                              value={githubRepositorySelection}
-                              onChange={(event) =>
-                                setGitHubRepositorySelection(event.target.value)
-                              }
-                              disabled={Boolean(githubBusy)}
-                              className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 outline-none focus:border-indigo-500 disabled:opacity-60"
-                            >
-                              {!githubRepositories.length && (
-                                <option value="">
-                                  No writable repositories found
-                                </option>
-                              )}
-                              {githubRepositories.map((repository) => (
-                                <option
-                                  key={repository.id}
-                                  value={repository.fullName}
-                                >
-                                  {repository.fullName}
-                                  {repository.private ? " (private)" : ""}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => void refreshGitHubRepositories()}
-                            disabled={Boolean(githubBusy)}
-                            className="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-200 hover:border-indigo-400 disabled:opacity-50"
-                          >
-                            {githubBusy === "repositories"
-                              ? "Loading..."
-                              : "Refresh"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void connectSelectedGitHubRepository()
-                            }
-                            disabled={
-                              !githubRepositorySelection || Boolean(githubBusy)
-                            }
-                            className="rounded-lg border border-indigo-500/50 px-3 py-2 text-xs text-indigo-200 hover:border-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            {githubBusy === "connect"
-                              ? "Connecting..."
-                              : "Connect existing"}
-                          </button>
-                        </div>
-                        <div className="mt-4 flex flex-col gap-2 border-t border-slate-800 pt-4 sm:flex-row sm:items-end">
-                          <label className="flex-1 text-xs text-slate-400">
-                            Create a new repository
-                            <input
-                              value={githubNewRepository}
-                              onChange={(event) =>
-                                setGitHubNewRepository(event.target.value)
-                              }
-                              disabled={Boolean(githubBusy)}
-                              placeholder="repository-name"
-                              maxLength={100}
-                              className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 outline-none focus:border-indigo-500 disabled:opacity-60"
-                            />
-                          </label>
-                          <label className="text-xs text-slate-400">
-                            Visibility
-                            <select
-                              value={
-                                githubNewRepositoryPrivate
-                                  ? "private"
-                                  : "public"
-                              }
-                              onChange={(event) =>
-                                setGitHubNewRepositoryPrivate(
-                                  event.target.value === "private",
-                                )
-                              }
-                              disabled={Boolean(githubBusy)}
-                              className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 outline-none focus:border-indigo-500 disabled:opacity-60"
-                            >
-                              <option value="private">Private</option>
-                              <option value="public">Public</option>
-                            </select>
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => void createGitHubRepository()}
-                            disabled={
-                              !githubNewRepository.trim() || Boolean(githubBusy)
-                            }
-                            className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            {githubBusy === "create"
-                              ? "Creating..."
-                              : `Create ${githubNewRepositoryPrivate ? "private" : "public"} repo`}
-                          </button>
-                        </div>
-                      </>
-                    )}
-                    {!localAgentInfo && (
-                      <p className="mt-3 text-xs leading-5 text-amber-300">
-                        Connect the Local Agent to clone, pull, or push. Install
-                        Git on this PC and sign in through its Git Credential
-                        Manager for private repository access; the GitHub token
-                        is never sent to the agent.
-                      </p>
-                    )}
-                  </section>
-                  {!localAgentInfo && (
-                    <p className="mt-3 text-xs leading-5 text-amber-300">
-                      Select <strong>Connect agent</strong> to set up and start
-                      the Local Agent through the running VS Code extension, or
-                      ask the AI Assistant in chat to connect it for you. If
-                      the extension is unavailable, follow the{" "}
-                      <a
-                        href="/guide"
-                        className="underline underline-offset-2 hover:text-amber-200"
-                      >
-                        Local Agent install guide
-                      </a>
-                      .
-                    </p>
-                  )}
-                  <p className="mt-3 text-xs leading-5 text-slate-500">
-                    Generated files are saved in your Codevia account first.
-                    Use <strong>Sync files to PC</strong> to copy them into{" "}
-                    <code>projects/{selected.id}</code> with the Local Agent, or
-                    select <strong>Download ZIP</strong> to save a copy without
-                    connecting the agent. Build/Test require the connected Local
-                    Agent and run scripts on your PC. Only run projects you
-                    trust.
-                  </p>
-                </div>
-                {localConsoleOutput && (
-                  <section
-                    className="mt-4 overflow-hidden rounded-xl border border-slate-800 bg-[#05070b]"
-                    aria-label="Local build and test console"
-                  >
-                    <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2.5">
-                      <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
-                        <span className="font-mono text-indigo-300">&gt;_</span>
-                        Local terminal output
-                      </div>
-                      <span
-                        className={`text-[11px] font-semibold uppercase tracking-wide ${
-                          localConsoleStatus === "running"
-                            ? "text-amber-300"
-                            : localConsoleStatus === "success"
-                              ? "text-emerald-300"
-                              : localConsoleStatus === "failed"
-                                ? "text-red-300"
-                                : "text-slate-400"
-                        }`}
-                      >
-                        {localAction
-                          ? `${localAction} running`
-                          : localConsoleStatus}
-                      </span>
-                    </div>
-                    <pre
-                      ref={localConsoleRef}
-                      role="log"
-                      aria-live="polite"
-                      aria-relevant="additions"
-                      className="max-h-96 overflow-auto whitespace-pre-wrap break-words p-4 font-mono text-xs leading-5 text-slate-200"
-                    >
-                      {localConsoleOutput}
-                    </pre>
-                  </section>
-                )}
-                {localResult && (
-                  <div className="mt-4 space-y-3">
-                    {localResult.stages.map((stage, index) => (
-                      <details
-                        key={`${stage.name}-${index}`}
-                        open={stage.code !== 0}
-                        className="rounded-lg border border-slate-800 bg-slate-950/70"
-                      >
-                        <summary
-                          className={`cursor-pointer px-3 py-2.5 text-sm ${stage.code === 0 ? "text-emerald-300" : "text-red-300"}`}
-                        >
-                          {stage.name} · {stage.command} · exit{" "}
-                          {stage.code ?? "unknown"}
-                        </summary>
-                        <pre className="max-h-80 overflow-auto whitespace-pre-wrap border-t border-slate-800 p-3 text-xs leading-5 text-slate-300">
-                          {[
-                            stage.stdout,
-                            stage.stderr && `STDERR:\n${stage.stderr}`,
-                            stage.truncated && "[Output truncated at 128 KB]",
-                          ]
-                            .filter(Boolean)
-                            .join("\n\n") || "No command output."}
-                        </pre>
-                      </details>
-                    ))}
-                  </div>
-                )}
                 {isBusy && (
                   <p className="mt-3 text-sm text-amber-300">
                     {activeOperation === "review"
-                      ? "AI review is in progress. You can keep this page open; please avoid submitting another operation for this project."
-                      : "Generation is in progress. You can keep this page open; please avoid submitting another operation for this project."}
+                      ? "AI review is in progress. You can keep this page open; please avoid submitting another operation for this chat."
+                      : "Generation is in progress. You can keep this page open; please avoid submitting another operation for this chat."}
                   </p>
                 )}
                 {runId && (
@@ -3817,7 +1593,7 @@ function App({ user }: { user: User }) {
           )}
         </main>
 
-        {/* Project Q&A is separate from file modification and run activity. */}
+        {/* Chat mode: questions and generate/modify/review requests run here. */}
         <aside className="border-l border-slate-800 flex min-h-0 flex-col">
           <div className="border-b border-slate-800 p-4">
             <div className="flex items-center justify-between gap-3">
@@ -3832,17 +1608,17 @@ function App({ user }: { user: User }) {
               </button>
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              All processes run from here: “generate a todo app”, “modify
-              the header”, “review my code”, “build”, “test”, or
-              “save files to my PC”.
+              Chat mode only: ask questions, or say “generate a todo app”,
+              “modify the header”, or “review my code” to run the matching
+              workflow.
             </p>
           </div>
           <div className="flex-1 space-y-3 overflow-auto p-4 text-sm">
             {!chatMessages.length && (
               <p className="text-slate-500">
                 {selected
-                  ? "Tell me what to do — generate, modify, review, build, test, or save to your PC. I'll run the whole workflow and report back."
-                  : "Select a project to start chatting."}
+                  ? "Ask anything, or ask me to generate, modify, or review the project. I'll run the workflow and report back."
+                  : "Select a chat to start."}
               </p>
             )}
             {chatMessages.map((message, index) => (
@@ -3938,8 +1714,8 @@ function App({ user }: { user: User }) {
               rows={3}
               placeholder={
                 selected
-                  ? "e.g. generate a portfolio site, review the code, build, or save files to my PC… (Ctrl+Enter to send)"
-                  : "Select a project first"
+                  ? "e.g. generate a portfolio site, modify the header, or review the code… (Ctrl+Enter to send)"
+                  : "Select a chat first"
               }
               className="w-full resize-y rounded-lg border border-slate-700 bg-slate-950 p-3 text-sm text-slate-200 outline-none focus:border-indigo-500 disabled:opacity-50"
             />
@@ -3972,7 +1748,7 @@ function App({ user }: { user: User }) {
       </div>
 
       <footer className="min-h-9 border-t border-slate-800 px-4 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-slate-500">
-        <span>IDE · Terminal · Build · Test · Review · RAG · Git · GitHub</span>
+        <span>Chat · Generate · Modify · Review · RAG</span>
         <span>
           © {new Date().getFullYear()} Aung Ko Lin. All rights reserved.
         </span>
@@ -4073,7 +1849,7 @@ function App({ user }: { user: User }) {
  * Admin page: manage every registered user of the web app and VS Code
  * extension. Only ADMIN-role accounts can load it; the API enforces that too.
  */
-function AdminPage({ user }: { user: User }) {
+function AdminPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [actingUserId, setActingUserId] = useState<string>("");
@@ -4342,7 +2118,6 @@ function StatCard({ label, value }: { label: string; value: number }) {
 function Root() {
   const pathname = window.location.pathname.replace(/\/+$/, "");
   const isPublicGuide = pathname === "/guide";
-  const isConnectPage = pathname === "/connect";
   const isAdminPage = pathname === "/admin";
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -4357,7 +2132,6 @@ function Root() {
       .finally(() => setLoading(false));
   }, [isPublicGuide]);
   if (isPublicGuide) return <UserGuide />;
-  if (isConnectPage) return <ConnectExtension user={user} loading={loading} />;
   if (loading) {
     return (
       <div className="min-h-screen grid place-items-center bg-slate-950 text-slate-200">
@@ -4375,18 +2149,20 @@ function Root() {
   if (user) {
     // Non-admins visiting /admin are redirected to the workspace; the admin
     // API itself also rejects non-admin roles with 403.
-    if (window.location.pathname === "/admin/rag")
-    return (user as User).role === "ADMIN" ? (
-      <AdminRagPanel />
-    ) : (
-      <App user={user} />
-    );
-  if (isAdminPage)
+    if (window.location.pathname === "/admin/rag") {
       return (user as User).role === "ADMIN" ? (
-        <AdminPage user={user} />
+        <AdminRagPanel />
       ) : (
         <App user={user} />
       );
+    }
+    if (isAdminPage) {
+      return (user as User).role === "ADMIN" ? (
+        <AdminPage />
+      ) : (
+        <App user={user} />
+      );
+    }
     return <App user={user} />;
   }
   return <Login />;
