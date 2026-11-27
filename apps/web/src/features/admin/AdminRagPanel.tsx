@@ -62,6 +62,9 @@ function Toggle({
 export function AdminRagPanel() {
   const [settings, setSettings] = useState<RagAdminSettings | null>(null);
   const [profiles, setProfiles] = useState<RagTaskProfile[]>([]);
+  const [defaultProvider, setDefaultProvider] = useState<
+    "OPENROUTER" | "OPENAI" | "CUSTOM" | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -73,12 +76,15 @@ export function AdminRagPanel() {
 
   async function load() {
     try {
-      const [settingsResponse, profilesResponse] = await Promise.all([
-        api.adminRagSettings(),
-        api.adminRagTaskProfiles(),
-      ]);
+      const [settingsResponse, profilesResponse, providerResponse] =
+        await Promise.all([
+          api.adminRagSettings(),
+          api.adminRagTaskProfiles(),
+          api.adminDefaultProvider(),
+        ]);
       setSettings(settingsResponse.settings);
       setProfiles(profilesResponse.profiles);
+      setDefaultProvider(providerResponse.settings.defaultProvider);
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load RAG settings");
@@ -87,6 +93,22 @@ export function AdminRagPanel() {
   useEffect(() => {
     load();
   }, []);
+
+  async function saveDefaultProvider(
+    value: "OPENROUTER" | "OPENAI" | "CUSTOM",
+  ) {
+    setBusy(true);
+    try {
+      const response = await api.adminUpdateDefaultProvider(value);
+      setDefaultProvider(response.settings.defaultProvider);
+      setStatus(`Default AI provider set to ${value}`);
+      setError(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Save failed");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function save(patch: Partial<RagAdminSettings>) {
     setBusy(true);
@@ -171,6 +193,33 @@ export function AdminRagPanel() {
             {status}
           </div>
         )}
+
+        <section className="rounded-lg border border-slate-800 p-5">
+          <h2 className="mb-3 text-lg font-medium">Default AI Provider</h2>
+          <p className="mb-3 text-sm text-slate-400">
+            This provider is used for every user on the web app and the VS Code
+            extension when no explicit provider is requested.
+          </p>
+          {defaultProvider && (
+            <label className="block text-sm">
+              Default provider
+              <select
+                value={defaultProvider}
+                disabled={busy}
+                onChange={(event) =>
+                  saveDefaultProvider(
+                    event.target.value as "OPENROUTER" | "OPENAI" | "CUSTOM",
+                  )
+                }
+                className="mt-1 block w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 sm:w-72"
+              >
+                <option value="OPENROUTER">OpenRouter</option>
+                <option value="OPENAI">OpenAI</option>
+                <option value="CUSTOM">Custom OpenAI-compatible</option>
+              </select>
+            </label>
+          )}
+        </section>
 
         <section className="rounded-lg border border-slate-800 p-5">
           <h2 className="mb-3 text-lg font-medium">General</h2>

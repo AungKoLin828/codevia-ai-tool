@@ -12,6 +12,77 @@ export type Message = {
 };
 
 export type Provider = "OPENROUTER" | "OPENAI" | "CUSTOM";
+
+/** All selectable provider values, used for validation of admin settings. */
+export const AI_PROVIDERS = ["OPENROUTER", "OPENAI", "CUSTOM"] as const;
+
+export type GlobalSettings = {
+  defaultProvider: Provider;
+};
+
+/** Read the singleton GlobalSettings row, creating it with defaults if missing. */
+export async function getGlobalSettings(): Promise<GlobalSettings> {
+  const existing = await prisma.globalSettings.findFirst();
+  if (existing) {
+    return {
+      defaultProvider: (AI_PROVIDERS as readonly string[]).includes(
+        existing.defaultProvider,
+      )
+        ? (existing.defaultProvider as Provider)
+        : "OPENROUTER",
+    };
+  }
+  const created = await prisma.globalSettings.create({ data: {} });
+  return { defaultProvider: created.defaultProvider as Provider };
+}
+
+/**
+ * Update the admin-controlled default provider. Only validated provider
+ * identifiers are accepted so a bad client cannot persist an unknown value.
+ */
+export async function updateDefaultProvider(
+  value: unknown,
+  adminUserId: string,
+): Promise<GlobalSettings> {
+  if (!isProvider(value)) {
+    throw new Error("defaultProvider must be OPENROUTER, OPENAI, or CUSTOM");
+  }
+  const current = await prisma.globalSettings.findFirst();
+  const saved = current
+    ? await prisma.globalSettings.update({
+        where: { id: current.id },
+        data: { defaultProvider: value, updatedByUserId: adminUserId },
+      })
+    : await prisma.globalSettings.create({
+        data: { defaultProvider: value, updatedByUserId: adminUserId },
+      });
+  return { defaultProvider: saved.defaultProvider as Provider };
+}
+
+/** True only for the three supported provider identifiers. */
+function isProvider(value: unknown): value is Provider {
+  return (
+    value === "OPENROUTER" || value === "OPENAI" || value === "CUSTOM"
+  );
+}
+
+/**
+ * Resolve the provider to use for a request. When no provider was supplied,
+ * the admin-controlled default from GlobalSettings is used, falling back to
+ * OPENROUTER if the settings row is unavailable.
+ */
+export async function resolveDefaultProvider(
+  requested: unknown,
+): Promise<Provider> {
+  if (isProvider(requested)) return requested;
+  try {
+    const settings = await getGlobalSettings();
+    if (isProvider(settings.defaultProvider)) return settings.defaultProvider;
+  } catch (cause) {
+    console.error("Could not load default AI provider", cause);
+  }
+  return "OPENROUTER";
+}
 export type ProviderSettingsInput = {
   apiKey?: string;
   model?: string;

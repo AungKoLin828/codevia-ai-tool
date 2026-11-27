@@ -107,7 +107,7 @@ function UserGuide() {
           <h2 className="font-semibold text-white">Keeping your work safe</h2>
           <p className="mt-2 text-sm leading-6 text-slate-400">
             Keep credentials and secret files private. AI providers and API
-            keys are configured in your account settings; your chats and
+            keys are managed by the platform administrator; your chats and
             generated code stay in your Codevia account.
           </p>
         </div>
@@ -132,6 +132,43 @@ function Login() {
     api.login();
   }
 
+  // Guest chat is stateless per request; nothing is stored server-side and the
+  // visible history lives only in this component until the page is closed.
+  const [guestMessages, setGuestMessages] = useState<
+    Array<{ role: "user" | "assistant"; content: string }>
+  >([]);
+  const [guestInput, setGuestInput] = useState("");
+  const [guestBusy, setGuestBusy] = useState(false);
+  const [guestError, setGuestError] = useState<string | null>(null);
+
+  async function sendGuestMessage() {
+    const question = guestInput.trim();
+    if (!question || guestBusy) return;
+    const nextMessages = [
+      ...guestMessages.slice(-5),
+      { role: "user" as const, content: question },
+    ];
+    setGuestMessages(nextMessages);
+    setGuestInput("");
+    setGuestBusy(true);
+    setGuestError(null);
+    try {
+      const response = await api.guestChat(nextMessages);
+      setGuestMessages((current) => [
+        ...current,
+        { role: "assistant", content: response.answer },
+      ]);
+    } catch (cause) {
+      setGuestError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not get a response. Please try again.",
+      );
+    } finally {
+      setGuestBusy(false);
+    }
+  }
+
   const capabilities = [
     // Keep feature cards declarative so the landing-page copy stays in one place.
     {
@@ -144,7 +181,7 @@ function Login() {
       number: "02",
       title: "Generate and keep the work",
       description:
-        "Generate code with OpenRouter, OpenAI, or your own OpenAI-compatible provider and save the plans and files.",
+        "Generate code with the AI provider your administrator selected and save the plans and files.",
     },
     {
       number: "03",
@@ -164,7 +201,7 @@ function Login() {
     // Display shipped and planned workflow areas in their numbered roadmap order.
     ["01", "Chat-driven generation you can verify", "Available"],
     ["02", "AI code review from chat", "Available"],
-    ["03", "More AI providers", "Available"],
+    ["03", "Admin-controlled AI provider", "Available"],
     ["04", "Project knowledge base with citations", "Available"],
   ];
 
@@ -360,6 +397,89 @@ function Login() {
         </div>
       </section>
 
+      {/* Guest chat: try Codevia AI without signing in; no history is saved. */}
+      <section
+        id="guest-chat"
+        className="mx-auto max-w-3xl scroll-mt-8 px-6 pb-20"
+      >
+        <div className="glass rounded-2xl p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold text-white">
+                Try Codevia AI chat
+              </h2>
+              <p className="mt-1 text-xs text-slate-400">
+                No sign-in needed. This demo chat is not saved — history is
+                cleared when you leave the page.
+              </p>
+            </div>
+            {guestMessages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setGuestMessages([]);
+                  setGuestError(null);
+                }}
+                className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:border-slate-500 hover:text-white"
+              >
+                Clear chat
+              </button>
+            )}
+          </div>
+          <div className="mt-4 max-h-96 space-y-3 overflow-y-auto">
+            {guestMessages.length === 0 && (
+              <p className="rounded-xl bg-slate-900/70 p-3 text-sm text-slate-400">
+                Ask a question about Codevia AI or a general coding question to
+                try the assistant.
+              </p>
+            )}
+            {guestMessages.map((message, index) => (
+              <div
+                key={index}
+                className={
+                  message.role === "user"
+                    ? "ml-auto max-w-[85%] rounded-2xl bg-indigo-600/80 px-4 py-2.5 text-sm text-white"
+                    : "max-w-[85%] rounded-2xl bg-slate-900/80 px-4 py-2.5 text-sm text-slate-200"
+                }
+              >
+                {message.content}
+              </div>
+            ))}
+            {guestBusy && (
+              <p className="text-xs text-amber-300">Thinking…</p>
+            )}
+            {guestError && (
+              <p className="rounded-xl bg-red-950/50 px-4 py-2.5 text-sm text-red-300">
+                {guestError}
+              </p>
+            )}
+          </div>
+          <div className="mt-4 flex gap-2">
+            <input
+              value={guestInput}
+              onChange={(event) => setGuestInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  void sendGuestMessage();
+                }
+              }}
+              maxLength={2000}
+              placeholder="Ask a question…"
+              className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-sm text-slate-200 outline-none focus:border-indigo-500"
+            />
+            <button
+              type="button"
+              onClick={() => void sendGuestMessage()}
+              disabled={guestBusy || !guestInput.trim()}
+              className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:cursor-wait disabled:opacity-50"
+            >
+              {guestBusy ? "Sending…" : "Send"}
+            </button>
+          </div>
+        </div>
+      </section>
+
       <footer className="border-t border-slate-800/80">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-6 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
           <span>
@@ -460,30 +580,12 @@ function App({ user }: { user: User }) {
   const [modal, setModal] = useState<ModalState | null>(null);
   const modalResolver = useRef<((confirmed: boolean) => void) | null>(null);
   const [selected, setSelected] = useState<any>();
-  const [selectedAIProvider, setSelectedAIProvider] = useState<AIProvider>(
-    () => {
-      const saved = window.localStorage.getItem("devforge-ai-provider");
-      return saved === "OPENAI" || saved === "CUSTOM" ? saved : "OPENROUTER";
-    },
-  );
+  // The AI provider is chosen by admins for everyone; the workspace only shows
+  // the active one so users know which service handles their requests.
+  const selectedAIProvider = "OPENROUTER" as AIProvider;
   const [aiProviderConfigs, setAIProviderConfigs] = useState<AIProviderInfo[]>(
     [],
   );
-  const [providerSettingsExpanded, setProviderSettingsExpanded] =
-    useState(false);
-  const [providerSettingsProvider, setProviderSettingsProvider] =
-    useState<AIProvider>("OPENROUTER");
-  const [providerApiKeyDraft, setProviderApiKeyDraft] = useState("");
-  const [providerModelDraft, setProviderModelDraft] = useState("");
-  const [providerBaseUrlDraft, setProviderBaseUrlDraft] = useState("");
-  const [providerFallbackDraft, setProviderFallbackDraft] =
-    useState<AIProvider | "">("");
-  const [providerFallbackModelDraft, setProviderFallbackModelDraft] =
-    useState("");
-  const [providerTemperatureDraft, setProviderTemperatureDraft] =
-    useState("");
-  const [providerMaxTokensDraft, setProviderMaxTokensDraft] = useState("");
-  const [providerSaving, setProviderSaving] = useState(false);
   const [renamingProject, setRenamingProject] = useState(false);
   const [renameDraft, setRenameDraft] = useState("");
   const [renameSaving, setRenameSaving] = useState(false);
@@ -513,31 +615,6 @@ function App({ user }: { user: User }) {
     review: runReview,
     reset: resetGeneration,
   } = useProjectGeneration();
-
-  useEffect(() => {
-    window.localStorage.setItem("devforge-ai-provider", selectedAIProvider);
-  }, [selectedAIProvider]);
-
-  useEffect(() => {
-    const config = aiProviderConfigs.find(
-      (item) => item.provider === providerSettingsProvider,
-    );
-    setProviderModelDraft(config?.model || "");
-    setProviderBaseUrlDraft(config?.baseUrl || "");
-    setProviderFallbackDraft(config?.fallbackProvider || "");
-    setProviderFallbackModelDraft(config?.fallbackModel || "");
-    setProviderTemperatureDraft(
-      config?.temperature === null || config?.temperature === undefined
-        ? ""
-        : String(config.temperature),
-    );
-    setProviderMaxTokensDraft(
-      config?.maxTokens === null || config?.maxTokens === undefined
-        ? ""
-        : String(config.maxTokens),
-    );
-    setProviderApiKeyDraft("");
-  }, [aiProviderConfigs, providerSettingsProvider]);
 
   // Resolve any pending confirmation before closing the shared message modal.
   function closeModal(confirmed = false) {
@@ -590,91 +667,6 @@ function App({ user }: { user: User }) {
   async function refreshAIProviders() {
     const response = await api.providers();
     setAIProviderConfigs(response.providers);
-  }
-
-  function selectProviderSettings(provider: AIProvider) {
-    setProviderSettingsProvider(provider);
-    const config = aiProviderConfigs.find((item) => item.provider === provider);
-    setProviderModelDraft(config?.model || "");
-    setProviderBaseUrlDraft(config?.baseUrl || "");
-    setProviderApiKeyDraft("");
-  }
-
-  async function saveAIProviderSettings() {
-    if (providerSaving) return;
-    setProviderSaving(true);
-    try {
-      await api.saveAIProvider(providerSettingsProvider, {
-        ...(providerApiKeyDraft.trim()
-          ? { apiKey: providerApiKeyDraft.trim() }
-          : {}),
-        model: providerModelDraft.trim(),
-        fallbackProvider: providerFallbackDraft || null,
-        fallbackModel: providerFallbackModelDraft.trim() || null,
-        temperature: providerTemperatureDraft
-          ? Number(providerTemperatureDraft)
-          : null,
-        maxTokens: providerMaxTokensDraft ? Number(providerMaxTokensDraft) : null,
-        ...(providerSettingsProvider === "CUSTOM"
-          ? { baseUrl: providerBaseUrlDraft.trim() }
-          : {}),
-      });
-      setProviderApiKeyDraft("");
-      await refreshAIProviders();
-      setLogs((current) => [
-        ...current,
-        `${providerSettingsProvider} provider settings saved.`,
-      ]);
-      showModal(
-        "success",
-        "AI provider saved",
-        "Provider settings were saved. The API key is encrypted and will not be shown again.",
-      );
-    } catch (cause) {
-      const message =
-        cause instanceof Error
-          ? cause.message
-          : "Could not save AI provider settings.";
-      setLogs((current) => [...current, `ERROR: ${message}`]);
-      showModal("error", "Could not save AI provider", message);
-    } finally {
-      setProviderSaving(false);
-    }
-  }
-
-  async function removeAIProviderSettings() {
-    const config = aiProviderConfigs.find(
-      (item) => item.provider === providerSettingsProvider,
-    );
-    if (!config?.hasUserKey || providerSaving) return;
-    if (
-      !(await confirmModal(
-        "Remove saved API key",
-        `Remove your saved ${config.label} API key? The default server provider configuration, if any, will not be changed.`,
-        "Remove key",
-      ))
-    ) {
-      return;
-    }
-    setProviderSaving(true);
-    try {
-      await api.deleteAIProvider(providerSettingsProvider);
-      setProviderApiKeyDraft("");
-      await refreshAIProviders();
-      setLogs((current) => [
-        ...current,
-        `Removed saved ${providerSettingsProvider} API key.`,
-      ]);
-    } catch (cause) {
-      const message =
-        cause instanceof Error
-          ? cause.message
-          : "Could not remove the saved provider key.";
-      setLogs((current) => [...current, `ERROR: ${message}`]);
-      showModal("error", "Could not remove API key", message);
-    } finally {
-      setProviderSaving(false);
-    }
   }
 
   useEffect(() => {
@@ -1343,239 +1335,23 @@ function App({ user }: { user: User }) {
                 </section>
               )}
 
-              {/* Chat settings: provider selection and API key management. */}
+              {/* AI provider is managed by admins; show the active one read-only. */}
               <div className="mt-5 glass rounded-2xl p-4">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                  <div className="text-sm font-semibold">
-                    AI provider
-                  </div>
-                  <label className="flex items-center gap-2 text-xs text-slate-400">
-                    AI provider
-                    <select
-                      value={selectedAIProvider}
-                      disabled={isBusy}
-                      onChange={(event) =>
-                        setSelectedAIProvider(event.target.value as AIProvider)
-                      }
-                      className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 outline-none focus:border-indigo-500 disabled:opacity-50"
-                    >
-                      {aiProviderConfigs.map((provider) => (
-                        <option
-                          key={provider.provider}
-                          value={provider.provider}
-                        >
-                          {provider.label}
-                          {provider.configured ? "" : " · setup required"}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-sm font-semibold">AI provider</div>
+                  <span className="text-xs text-slate-400">
+                    {(() => {
+                      const config = aiProviderConfigs.find(
+                        (item) => item.provider === selectedAIProvider,
+                      );
+                      return config?.label || selectedAIProvider;
+                    })()}
+                  </span>
                 </div>
-                <details
-                  open={providerSettingsExpanded}
-                  onToggle={(event) =>
-                    setProviderSettingsExpanded(event.currentTarget.open)
-                  }
-                  className="mb-4 rounded-xl border border-slate-800 bg-slate-950/50"
-                >
-                  <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-slate-300 hover:text-white">
-                    AI provider settings
-                  </summary>
-                  <div className="space-y-3 border-t border-slate-800 p-4">
-                    <p className="text-xs leading-5 text-slate-500">
-                      Provider settings and keys apply only to your account.
-                      Keys are encrypted before storage and never returned to
-                      the browser. OpenAI-compatible services (including
-                      compatible endpoints from other AI providers) can use
-                      Custom.
-                    </p>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <label className="text-xs text-slate-400">
-                        Provider to configure
-                        <select
-                          value={providerSettingsProvider}
-                          onChange={(event) =>
-                            selectProviderSettings(
-                              event.target.value as AIProvider,
-                            )
-                          }
-                          className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 outline-none focus:border-indigo-500"
-                        >
-                          <option value="OPENROUTER">OpenRouter</option>
-                          <option value="OPENAI">OpenAI</option>
-                          <option value="CUSTOM">
-                            Custom OpenAI-compatible
-                          </option>
-                        </select>
-                      </label>
-                      <label className="text-xs text-slate-400">
-                        Model
-                        <input
-                          value={providerModelDraft}
-                          onChange={(event) =>
-                            setProviderModelDraft(event.target.value)
-                          }
-                          maxLength={200}
-                          placeholder={
-                            providerSettingsProvider === "OPENROUTER"
-                              ? "openrouter/free"
-                              : providerSettingsProvider === "OPENAI"
-                                ? "gpt-4o-mini"
-                                : "Model ID from your provider"
-                          }
-                          className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 outline-none focus:border-indigo-500"
-                        />
-                      </label>
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <label className="text-xs text-slate-400">
-                        Fallback provider
-                        <select
-                          value={providerFallbackDraft}
-                          onChange={(event) =>
-                            setProviderFallbackDraft(
-                              event.target.value as AIProvider | "",
-                            )
-                          }
-                          className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 outline-none focus:border-indigo-500"
-                        >
-                          <option value="">Disabled</option>
-                          <option value={providerSettingsProvider}>
-                            Same provider (alternate model)
-                          </option>
-                          {aiProviderConfigs
-                            .filter(
-                              (item) =>
-                                item.provider !== providerSettingsProvider &&
-                                item.configured,
-                            )
-                            .map((item) => (
-                              <option key={item.provider} value={item.provider}>
-                                {item.label}
-                              </option>
-                            ))}
-                        </select>
-                      </label>
-                      <label className="text-xs text-slate-400">
-                        Fallback model (optional)
-                        <input
-                          value={providerFallbackModelDraft}
-                          onChange={(event) =>
-                            setProviderFallbackModelDraft(event.target.value)
-                          }
-                          maxLength={200}
-                          disabled={!providerFallbackDraft}
-                          placeholder="Alternate model ID; blank uses fallback provider model"
-                          className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 outline-none focus:border-indigo-500 disabled:opacity-50"
-                        />
-                      </label>
-                      <label className="text-xs text-slate-400">
-                        Temperature (0–2; blank uses provider default)
-                        <input
-                          type="number"
-                          min={0}
-                          max={2}
-                          step={0.1}
-                          value={providerTemperatureDraft}
-                          onChange={(event) =>
-                            setProviderTemperatureDraft(event.target.value)
-                          }
-                          className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 outline-none focus:border-indigo-500"
-                        />
-                      </label>
-                      <label className="text-xs text-slate-400">
-                        Maximum output tokens (1–32768; blank uses provider default)
-                        <input
-                          type="number"
-                          min={1}
-                          max={32768}
-                          step={1}
-                          value={providerMaxTokensDraft}
-                          onChange={(event) =>
-                            setProviderMaxTokensDraft(event.target.value)
-                          }
-                          className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 outline-none focus:border-indigo-500"
-                        />
-                      </label>
-                    </div>
-                    <p className="text-[11px] leading-5 text-slate-500">
-                      Fallback is attempted only for connection failures and
-                      transient HTTP errors (408, 425, 429, and 5xx), not for
-                      invalid credentials or model names.
-                    </p>
-                    {providerSettingsProvider === "CUSTOM" && (
-                      <label className="block text-xs text-slate-400">
-                        Public HTTPS API base URL
-                        <input
-                          type="url"
-                          value={providerBaseUrlDraft}
-                          onChange={(event) =>
-                            setProviderBaseUrlDraft(event.target.value)
-                          }
-                          maxLength={2048}
-                          placeholder="https://api.example.com/v1"
-                          className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 outline-none focus:border-indigo-500"
-                        />
-                        <span className="mt-1 block text-[11px] text-slate-500">
-                          Must support the OpenAI-compatible /chat/completions
-                          API. Private/local endpoints are not allowed.
-                        </span>
-                      </label>
-                    )}
-                    <label className="block text-xs text-slate-400">
-                      API key
-                      <input
-                        type="password"
-                        autoComplete="new-password"
-                        value={providerApiKeyDraft}
-                        onChange={(event) =>
-                          setProviderApiKeyDraft(event.target.value)
-                        }
-                        maxLength={4096}
-                        placeholder={
-                          aiProviderConfigs.find(
-                            (provider) =>
-                              provider.provider === providerSettingsProvider,
-                          )?.hasUserKey
-                            ? "Saved key is hidden; enter a new key to replace it"
-                            : "Enter your provider API key"
-                        }
-                        className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 outline-none focus:border-indigo-500"
-                      />
-                    </label>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void saveAIProviderSettings()}
-                        disabled={providerSaving}
-                        className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-500 disabled:cursor-wait disabled:opacity-50"
-                      >
-                        {providerSaving ? "Saving..." : "Save provider"}
-                      </button>
-                      {aiProviderConfigs.find(
-                        (provider) =>
-                          provider.provider === providerSettingsProvider,
-                      )?.hasUserKey && (
-                        <button
-                          type="button"
-                          onClick={() => void removeAIProviderSettings()}
-                          disabled={providerSaving}
-                          className="rounded-lg border border-red-500/30 px-3 py-2 text-xs text-red-300 hover:border-red-400 disabled:opacity-50"
-                        >
-                          Remove saved key
-                        </button>
-                      )}
-                      <span className="text-[11px] text-slate-500">
-                        {aiProviderConfigs.find(
-                          (provider) =>
-                            provider.provider === providerSettingsProvider,
-                        )?.configured
-                          ? "Configured"
-                          : "Not configured yet"}
-                      </span>
-                    </div>
-                  </div>
-                </details>
+                <p className="mt-2 text-xs text-slate-500">
+                  The AI provider is selected by the platform administrator for
+                  all users. Contact your admin to change it.
+                </p>
                 {isBusy && (
                   <p className="mt-3 text-sm text-amber-300">
                     {activeOperation === "review"

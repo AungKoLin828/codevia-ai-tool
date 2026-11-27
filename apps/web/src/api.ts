@@ -601,6 +601,12 @@ async function request<T>(url: string, init: RequestInit = {}) {
 export const api = {
   // Public system health check for monitoring (backend, database, providers).
   health: () => request<SystemHealth>("/api/health"),
+  // Public guest chat for signed-out visitors; no history is stored.
+  guestChat: (messages: { role: "user" | "assistant"; content: string }[]) =>
+    request<{ success: true; answer: string }>("/api/guest/chat", {
+      method: "POST",
+      body: JSON.stringify({ messages }),
+    }),
   // Session and GitHub OAuth-backed repository operations.
   me: () => request<{ success: true; user: User }>("/api/auth/me"),
   // Admin page: manage every user of the web app and VS Code extension.
@@ -634,6 +640,22 @@ export const api = {
       `/api/admin/rag/task-profiles/${encodeURIComponent(task)}`,
       { method: "PUT", body: JSON.stringify(patch) },
     ),
+  // Admin-controlled default AI provider (applies to every user).
+  adminDefaultProvider: () =>
+    request<{
+      success: true;
+      settings: { defaultProvider: "OPENROUTER" | "OPENAI" | "CUSTOM" };
+    }>("/api/admin/ai/default-provider"),
+  adminUpdateDefaultProvider: (
+    defaultProvider: "OPENROUTER" | "OPENAI" | "CUSTOM",
+  ) =>
+    request<{
+      success: true;
+      settings: { defaultProvider: "OPENROUTER" | "OPENAI" | "CUSTOM" };
+    }>("/api/admin/ai/default-provider", {
+      method: "PUT",
+      body: JSON.stringify({ defaultProvider }),
+    }),
   adminRagTestQuery: (input: { projectId: string; query: string; provider?: string; task?: string }) =>
     request<{
       success: true;

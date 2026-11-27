@@ -159,6 +159,20 @@ button {
   }
 }
 
+/* Hide the "Powered by Netlify" badge that Netlify injects at the edge on
+   deployed pages. The badge renders inside an inline frame plus a launcher
+   button, so both are removed here without touching application markup. */
+#netlify-badge-iframe,
+iframe[src*="netlify"],
+iframe[title*="Netlify"],
+[data-netlify-badge],
+[id*="netlify-badge"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .api-loading-indicator,
   .api-loading-spinner {

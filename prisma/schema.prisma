@@ -461,6 +461,14 @@ model RagGlobalSettings {
   updatedAt                 DateTime @updatedAt
   updatedByUserId           String?
 }
+
+/** Admin-controlled default AI provider used when the user has not chosen one. */
+model GlobalSettings {
+  id              String         @id @default(cuid())
+  defaultProvider AIProviderType @default(OPENROUTER)
+  updatedAt       DateTime       @updatedAt
+  updatedByUserId String?
+}
 /** Task-specific RAG profile overrides (one row per AI task). */
 model RagTaskProfile {
   id                 String   @id @default(cuid())
