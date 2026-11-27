@@ -8,7 +8,6 @@ import {
   type AdminUser,
   type ChatMessage,
   type AIProvider,
-  type AIProviderInfo,
   type User,
 } from "./api";
 import { useProjectGeneration } from "./hooks/useProjectGeneration";
@@ -580,12 +579,8 @@ function App({ user }: { user: User }) {
   const [modal, setModal] = useState<ModalState | null>(null);
   const modalResolver = useRef<((confirmed: boolean) => void) | null>(null);
   const [selected, setSelected] = useState<any>();
-  // The AI provider is chosen by admins for everyone; the workspace only shows
-  // the active one so users know which service handles their requests.
+  // The AI provider is chosen by admins for everyone; it is not shown in the UI.
   const selectedAIProvider = "OPENROUTER" as AIProvider;
-  const [aiProviderConfigs, setAIProviderConfigs] = useState<AIProviderInfo[]>(
-    [],
-  );
   const [renamingProject, setRenamingProject] = useState(false);
   const [renameDraft, setRenameDraft] = useState("");
   const [renameSaving, setRenameSaving] = useState(false);
@@ -664,25 +659,12 @@ function App({ user }: { user: User }) {
     }
   }
 
-  async function refreshAIProviders() {
-    const response = await api.providers();
-    setAIProviderConfigs(response.providers);
-  }
-
   useEffect(() => {
     load().catch((cause) => {
       const message =
         cause instanceof Error ? cause.message : "Could not load projects.";
       setLogs((current) => [...current, `ERROR: ${message}`]);
       showModal("error", "Could not load projects", message);
-    });
-    void refreshAIProviders().catch((cause) => {
-      const message =
-        cause instanceof Error
-          ? cause.message
-          : "Could not load AI provider settings.";
-      setLogs((current) => [...current, `ERROR: ${message}`]);
-      showModal("error", "Could not load AI provider settings", message);
     });
     // Initial page load only. Selection changes are handled by the project buttons.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1101,7 +1083,7 @@ function App({ user }: { user: User }) {
         </div>
       )}
 
-      <div className="flex-1 grid grid-cols-[260px_1fr_360px] min-h-0">
+      <div className="flex-1 grid grid-cols-[260px_1fr_380px] min-h-0">
         {/* ChatGPT-style chat history: every project is one saved conversation. */}
         <aside className="border-r border-slate-800 bg-slate-950/60 flex min-h-0 flex-col">
           <div className="p-3">
@@ -1208,169 +1190,8 @@ function App({ user }: { user: User }) {
           </div>
         </aside>
 
-        {/* Selected chat workspace: project review findings and provider settings. */}
-        <main className="min-w-0 overflow-auto p-6">
-          {!selected ? (
-            <div className="h-full grid place-items-center text-slate-500">
-              Start a new chat to begin.
-            </div>
-          ) : (
-            <>
-              <div className="flex justify-between gap-4">
-                <div>
-                  {renamingProject ? (
-                    <form
-                      className="flex flex-wrap items-center gap-2"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        void renameSelectedProject();
-                      }}
-                    >
-                      <input
-                        autoFocus
-                        aria-label="Project name"
-                        maxLength={120}
-                        value={renameDraft}
-                        onChange={(event) => setRenameDraft(event.target.value)}
-                        disabled={renameSaving}
-                        className="min-w-[16rem] rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-lg font-semibold text-white outline-none focus:border-indigo-500 disabled:opacity-60"
-                      />
-                      <button
-                        type="submit"
-                        disabled={renameSaving || !renameDraft.trim()}
-                        className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-500 disabled:cursor-wait disabled:opacity-50"
-                      >
-                        {renameSaving ? "Saving..." : "Save"}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={renameSaving}
-                        onClick={() => setRenamingProject(false)}
-                        className="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:border-slate-500 disabled:opacity-50"
-                      >
-                        Cancel
-                      </button>
-                    </form>
-                  ) : (
-                    <div className="flex flex-wrap items-center gap-3">
-                      <h2 className="text-2xl font-bold">{selected.name}</h2>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRenameDraft(selected.name);
-                          setRenamingProject(true);
-                        }}
-                        className="rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-300 transition hover:border-indigo-400 hover:text-indigo-200"
-                      >
-                        Rename
-                      </button>
-                    </div>
-                  )}
-                  <p className="text-slate-400 mt-1">{selected.description}</p>
-                </div>
-                <span className="h-fit rounded-full bg-slate-800 px-3 py-1 text-xs">
-                  {selected.status}
-                </span>
-              </div>
-
-              {/* Findings are tied to the code artifact reviewed by the latest run. */}
-              {latestReview && (
-                <section
-                  className="mt-5 glass rounded-2xl p-4"
-                  aria-label="Latest AI code review"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="text-sm font-semibold">
-                      Latest AI code review
-                    </div>
-                    <span className="text-xs text-slate-500">
-                      {reviewFindings.length} finding
-                      {reviewFindings.length === 1 ? "" : "s"} · saved
-                    </span>
-                  </div>
-                  {typeof reviewContent?.summary === "string" && (
-                    <p className="mt-3 text-sm leading-6 text-slate-300">
-                      {reviewContent.summary}
-                    </p>
-                  )}
-                  <div className="mt-3 space-y-2">
-                    {reviewFindings.length ? (
-                      reviewFindings.map((finding: any, index: number) => (
-                        <details
-                          key={`${finding.filePath}-${finding.title}-${index}`}
-                          className="rounded-lg border border-slate-800 bg-slate-950/60"
-                        >
-                          <summary className="cursor-pointer px-3 py-2.5 text-sm text-slate-200">
-                            <span
-                              className={`mr-2 text-xs font-semibold ${finding.severity === "CRITICAL" || finding.severity === "HIGH" ? "text-red-300" : finding.severity === "MEDIUM" ? "text-amber-300" : "text-slate-400"}`}
-                            >
-                              {finding.severity}
-                            </span>
-                            {finding.title}
-                            <span className="ml-2 text-xs text-slate-500">
-                              {finding.filePath}
-                            </span>
-                          </summary>
-                          <div className="space-y-3 border-t border-slate-800 p-3 text-sm">
-                            <p className="leading-6 text-slate-400">
-                              {finding.description}
-                            </p>
-                            <div>
-                              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-indigo-300">
-                                Suggested fix
-                              </p>
-                              <p className="leading-6 text-slate-300">
-                                {finding.suggestedFix}
-                              </p>
-                            </div>
-                          </div>
-                        </details>
-                      ))
-                    ) : (
-                      <p className="rounded-lg bg-slate-950/60 p-3 text-sm text-emerald-300">
-                        No actionable findings.
-                      </p>
-                    )}
-                  </div>
-                </section>
-              )}
-
-              {/* AI provider is managed by admins; show the active one read-only. */}
-              <div className="mt-5 glass rounded-2xl p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="text-sm font-semibold">AI provider</div>
-                  <span className="text-xs text-slate-400">
-                    {(() => {
-                      const config = aiProviderConfigs.find(
-                        (item) => item.provider === selectedAIProvider,
-                      );
-                      return config?.label || selectedAIProvider;
-                    })()}
-                  </span>
-                </div>
-                <p className="mt-2 text-xs text-slate-500">
-                  The AI provider is selected by the platform administrator for
-                  all users. Contact your admin to change it.
-                </p>
-                {isBusy && (
-                  <p className="mt-3 text-sm text-amber-300">
-                    {activeOperation === "review"
-                      ? "AI review is in progress. You can keep this page open; please avoid submitting another operation for this chat."
-                      : "Generation is in progress. You can keep this page open; please avoid submitting another operation for this chat."}
-                  </p>
-                )}
-                {runId && (
-                  <p className="mt-2 text-xs text-slate-500">
-                    Project run: {runId}
-                  </p>
-                )}
-              </div>
-            </>
-          )}
-        </main>
-
-        {/* Chat mode: questions and generate/modify/review requests run here. */}
-        <aside className="border-l border-slate-800 flex min-h-0 flex-col">
+        {/* Center: the AI chat runs here. */}
+        <main className="min-w-0 border-x border-slate-800 flex min-h-0 flex-col">
           <div className="border-b border-slate-800 p-4">
             <div className="flex items-center justify-between gap-3">
               <div className="font-semibold">AI Assistant</div>
@@ -1384,9 +1205,9 @@ function App({ user }: { user: User }) {
               </button>
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Chat mode only: ask questions, or say “generate a todo app”,
-              “modify the header”, or “review my code” to run the matching
-              workflow.
+              {selected
+                ? `${selected.name} · Ask questions, or say “generate a todo app”, “modify the header”, or “review my code” to run the matching workflow.`
+                : "Chat mode only: select or create a chat to begin."}
             </p>
           </div>
           <div className="flex-1 space-y-3 overflow-auto p-4 text-sm">
@@ -1508,17 +1329,163 @@ function App({ user }: { user: User }) {
               </button>
             </div>
           </form>
-          {logs.length > 0 && (
-            <details className="max-h-36 overflow-auto border-t border-slate-800 px-3 py-2">
-              <summary className="cursor-pointer text-xs text-slate-500">
-                Recent activity ({logs.length})
-              </summary>
-              <div className="mt-2 space-y-2 text-xs text-slate-400">
-                {logs.slice(-20).map((entry, index) => (
-                  <p key={`${index}-${entry}`}>{entry}</p>
-                ))}
+        </main>
+
+        {/* Right: selected chat workspace with project details and saved findings. */}
+        <aside className="min-h-0 flex-col overflow-auto p-5">
+          {!selected ? (
+            <div className="h-full grid place-items-center text-sm text-slate-500">
+              Select a chat to see project details.
+            </div>
+          ) : (
+            <>
+              <div className="flex justify-between gap-4">
+                <div>
+                  {renamingProject ? (
+                    <form
+                      className="flex flex-wrap items-center gap-2"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void renameSelectedProject();
+                      }}
+                    >
+                      <input
+                        autoFocus
+                        aria-label="Project name"
+                        maxLength={120}
+                        value={renameDraft}
+                        onChange={(event) => setRenameDraft(event.target.value)}
+                        disabled={renameSaving}
+                        className="min-w-[14rem] rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-base font-semibold text-white outline-none focus:border-indigo-500 disabled:opacity-60"
+                      />
+                      <button
+                        type="submit"
+                        disabled={renameSaving || !renameDraft.trim()}
+                        className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-500 disabled:cursor-wait disabled:opacity-50"
+                      >
+                        {renameSaving ? "Saving..." : "Save"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={renameSaving}
+                        onClick={() => setRenamingProject(false)}
+                        className="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:border-slate-500 disabled:opacity-50"
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <h2 className="text-xl font-bold">{selected.name}</h2>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRenameDraft(selected.name);
+                          setRenamingProject(true);
+                        }}
+                        className="rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-300 transition hover:border-indigo-400 hover:text-indigo-200"
+                      >
+                        Rename
+                      </button>
+                    </div>
+                  )}
+                  <p className="text-slate-400 mt-1">{selected.description}</p>
+                </div>
+                <span className="h-fit rounded-full bg-slate-800 px-3 py-1 text-xs">
+                  {selected.status}
+                </span>
               </div>
-            </details>
+
+              {isBusy && (
+                <div className="mt-5 glass rounded-2xl p-4">
+                  <p className="text-sm text-amber-300">
+                    {activeOperation === "review"
+                      ? "AI review is in progress. You can keep this page open; please avoid submitting another operation for this chat."
+                      : "Generation is in progress. You can keep this page open; please avoid submitting another operation for this chat."}
+                  </p>
+                  {runId && (
+                    <p className="mt-2 text-xs text-slate-500">
+                      Project run: {runId}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Findings are tied to the code artifact reviewed by the latest run. */}
+              {latestReview && (
+                <section
+                  className="mt-5 glass rounded-2xl p-4"
+                  aria-label="Latest AI code review"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="text-sm font-semibold">
+                      Latest AI code review
+                    </div>
+                    <span className="text-xs text-slate-500">
+                      {reviewFindings.length} finding
+                      {reviewFindings.length === 1 ? "" : "s"} · saved
+                    </span>
+                  </div>
+                  {typeof reviewContent?.summary === "string" && (
+                    <p className="mt-3 text-sm leading-6 text-slate-300">
+                      {reviewContent.summary}
+                    </p>
+                  )}
+                  <div className="mt-3 space-y-2">
+                    {reviewFindings.length ? (
+                      reviewFindings.map((finding: any, index: number) => (
+                        <details
+                          key={`${finding.filePath}-${finding.title}-${index}`}
+                          className="rounded-lg border border-slate-800 bg-slate-950/60"
+                        >
+                          <summary className="cursor-pointer px-3 py-2.5 text-sm text-slate-200">
+                            <span
+                              className={`mr-2 text-xs font-semibold ${finding.severity === "CRITICAL" || finding.severity === "HIGH" ? "text-red-300" : finding.severity === "MEDIUM" ? "text-amber-300" : "text-slate-400"}`}
+                            >
+                              {finding.severity}
+                            </span>
+                            {finding.title}
+                            <span className="ml-2 text-xs text-slate-500">
+                              {finding.filePath}
+                            </span>
+                          </summary>
+                          <div className="space-y-3 border-t border-slate-800 p-3 text-sm">
+                            <p className="leading-6 text-slate-400">
+                              {finding.description}
+                            </p>
+                            <div>
+                              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                                Suggested fix
+                              </p>
+                              <p className="leading-6 text-slate-300">
+                                {finding.suggestedFix}
+                              </p>
+                            </div>
+                          </div>
+                        </details>
+                      ))
+                    ) : (
+                      <p className="rounded-lg bg-slate-950/60 p-3 text-sm text-emerald-300">
+                        No actionable findings.
+                      </p>
+                    )}
+                  </div>
+                </section>
+              )}
+
+              {logs.length > 0 && (
+                <details className="mt-5 max-h-36 overflow-auto">
+                  <summary className="cursor-pointer text-xs text-slate-500">
+                    Recent activity ({logs.length})
+                  </summary>
+                  <div className="mt-2 space-y-2 text-xs text-slate-400">
+                    {logs.slice(-20).map((entry, index) => (
+                      <p key={`${index}-${entry}`}>{entry}</p>
+                    ))}
+                  </div>
+                </details>
+              )}
+            </>
           )}
         </aside>
       </div>
