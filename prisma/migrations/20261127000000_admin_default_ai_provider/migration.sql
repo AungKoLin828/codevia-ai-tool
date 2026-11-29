@@ -1,4 +1,4 @@
-﻿-- CreateTable
+-- CreateTable
 CREATE TABLE "GlobalSettings" (
     "id" TEXT NOT NULL,
     "defaultProvider" "AIProviderType" NOT NULL DEFAULT 'OPENROUTER',

@@ -19,7 +19,7 @@
     "test:rag-config": "node --import tsx --test tests/rag/config.test.ts",
     "test:api": "node --import tsx --test tests/api/health.test.ts",
     "set-admin": "node scripts/set-admin.mjs",
-    "lint": "tsc --noEmit",
+    "lint": "npm run prisma:generate && tsc --noEmit",
     "agent:dev": "tsx agent/src/index.ts"
   },
   "dependencies": {
