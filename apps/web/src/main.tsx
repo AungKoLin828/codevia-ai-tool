@@ -190,7 +190,7 @@ function UserGuide() {
 
   return (
     <main className="landing min-h-screen">
-      <header className="landing-nav mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
+      <header className="landing-nav sticky top-0 z-30 mx-auto flex max-w-7xl items-center justify-between border-b border-slate-800/80 bg-slate-950/95 px-6 py-5 backdrop-blur">
         <a
           href="/"
           className="inline-flex items-center"
@@ -296,7 +296,7 @@ function GuestChatPage() {
 
   return (
     <main className="landing min-h-screen">
-      <header className="landing-nav mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
+      <header className="landing-nav sticky top-0 z-30 mx-auto flex max-w-7xl items-center justify-between border-b border-slate-800/80 bg-slate-950/95 px-6 py-5 backdrop-blur">
         <a
           href="/"
           className="inline-flex items-center"
@@ -457,7 +457,7 @@ function Login() {
 
   return (
     <main className="landing min-h-screen overflow-hidden">
-      <header className="landing-nav mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
+      <header className="landing-nav sticky top-0 z-30 mx-auto flex max-w-7xl items-center justify-between border-b border-slate-800/80 bg-slate-950/95 px-6 py-5 backdrop-blur">
         <a
           href="/"
           className="inline-flex items-center"
@@ -1223,7 +1223,7 @@ function App({ user }: { user: User }) {
   return (
     <div className="h-screen flex flex-col bg-slate-950">
       {/* Global session status and sign-out controls. */}
-      <header className="h-16 border-b border-slate-800 px-5 flex items-center justify-between">
+      <header className="sticky top-0 z-30 h-16 border-b border-slate-800 bg-slate-950 px-5 flex items-center justify-between">
         <BrandWordmark />
         <div className="flex gap-4 items-center text-sm">
           {(user as User).role === "ADMIN" && (
@@ -1695,7 +1695,7 @@ function AdminPage() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-200">
-      <header className="border-b border-slate-800 px-6 py-4 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950 px-6 py-4 flex items-center justify-between gap-4">
         <div>
           <h1 className="text-lg font-semibold">Codevia AI — Admin</h1>
           <p className="text-xs text-slate-400">
