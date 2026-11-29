@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import {
   api,
   getApiActivitySnapshot,
@@ -20,6 +22,140 @@ function BrandWordmark() {
     <span className="brand-logo">
       <img src="/CodeviaAI.png" alt="Codevia AI" />
     </span>
+  );
+}
+
+/**
+ * Copy button for one code block. Shows “Copied!” briefly after a successful
+ * clipboard write so the user knows the code is ready to paste elsewhere.
+ */
+function CodeCopyButton({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard may be unavailable (http, permissions); do nothing.
+    }
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => void copy()}
+      aria-label="Copy code"
+      className={`rounded-md border px-2 py-1 text-[10px] font-medium transition ${
+        copied
+          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+          : "border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-200"
+      }`}
+    >
+      {copied ? "Copied!" : "Copy"}
+    </button>
+  );
+}
+
+/**
+ * Render assistant answers as ChatGPT-style Markdown: headings, bullet and
+ * numbered lists, tables, inline code, and fenced code blocks with a copy
+ * button. Plain-text content still renders naturally without wrapping.
+ */
+function AssistantMarkdown({ content }: { content: string }) {
+  return (
+    <div className="chat-markdown space-y-3 leading-6 text-inherit">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          p: ({ children }) => <p className="my-2 first:mt-0 last:mb-0">{children}</p>,
+          ul: ({ children }) => (
+            <ul className="my-2 list-disc space-y-1 pl-5">{children}</ul>
+          ),
+          ol: ({ children }) => (
+            <ol className="my-2 list-decimal space-y-1 pl-5">{children}</ol>
+          ),
+          li: ({ children }) => <li className="marker:text-slate-500">{children}</li>,
+          h1: ({ children }) => (
+            <h1 className="mt-4 mb-2 text-lg font-bold first:mt-0">{children}</h1>
+          ),
+          h2: ({ children }) => (
+            <h2 className="mt-4 mb-2 text-base font-bold first:mt-0">{children}</h2>
+          ),
+          h3: ({ children }) => (
+            <h3 className="mt-3 mb-1.5 text-sm font-semibold first:mt-0">{children}</h3>
+          ),
+          h4: ({ children }) => (
+            <h4 className="mt-3 mb-1.5 text-sm font-semibold first:mt-0">{children}</h4>
+          ),
+          strong: ({ children }) => (
+            <strong className="font-semibold text-white">{children}</strong>
+          ),
+          a: ({ href, children }) => (
+            <a
+              href={href}
+              target="_blank"
+              rel="noreferrer"
+              className="text-indigo-300 underline underline-offset-2 hover:text-indigo-200"
+            >
+              {children}
+            </a>
+          ),
+          pre: ({ children }) => <>{children}</>,
+          code: ({ className, children, ...props }) => {
+            // react-markdown sets no className on fenced blocks without a
+            // language, so detect blocks from the <pre> parent instead.
+            const isBlock = /language-/.test(className || "");
+            if (!isBlock) {
+              return (
+                <code
+                  className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[0.85em] text-indigo-200"
+                  {...props}
+                >
+                  {children}
+                </code>
+              );
+            }
+            const codeText = String(children).replace(/\n$/, "");
+            return (
+              <div className="my-3 overflow-hidden rounded-xl border border-slate-800 bg-[#05070b]">
+                <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/80 px-3 py-1.5">
+                  <span className="font-mono text-[10px] uppercase tracking-wide text-slate-400">
+                    {(className || "").replace("language-", "") || "code"}
+                  </span>
+                  <CodeCopyButton code={codeText} />
+                </div>
+                <pre className="overflow-auto p-3 font-mono text-xs leading-5 text-slate-200">
+                  <code>{children}</code>
+                </pre>
+              </div>
+            );
+          },
+          blockquote: ({ children }) => (
+            <blockquote className="my-2 border-l-2 border-indigo-400/50 pl-3 text-slate-300">
+              {children}
+            </blockquote>
+          ),
+          table: ({ children }) => (
+            <div className="my-3 overflow-x-auto">
+              <table className="w-full border-collapse text-xs">{children}</table>
+            </div>
+          ),
+          th: ({ children }) => (
+            <th className="border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-left font-semibold text-slate-200">
+              {children}
+            </th>
+          ),
+          td: ({ children }) => (
+            <td className="border border-slate-800 px-2.5 py-1.5 text-slate-300">
+              {children}
+            </td>
+          ),
+          hr: () => <hr className="my-3 border-slate-800" />,
+        }}
+      >
+        {content}
+      </ReactMarkdown>
+    </div>
   );
 }
 
@@ -306,10 +442,16 @@ function Login() {
                     className={
                       message.role === "user"
                         ? "ml-auto max-w-[85%] rounded-2xl bg-indigo-600/80 px-4 py-2.5 text-sm text-white"
-                        : "max-w-[85%] rounded-2xl bg-slate-900/80 px-4 py-2.5 text-sm text-slate-200"
+                        : "max-w-[95%] rounded-2xl bg-slate-900/80 px-4 py-3 text-sm text-slate-200"
                     }
                   >
-                    {message.content}
+                    {message.role === "assistant" ? (
+                      <AssistantMarkdown content={message.content} />
+                    ) : (
+                      <p className="whitespace-pre-wrap leading-6">
+                        {message.content}
+                      </p>
+                    )}
                   </div>
                 ))}
                 {guestBusy && (
@@ -1211,9 +1353,13 @@ function App({ user }: { user: User }) {
                 <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
                   {message.role === "user" ? "You" : "Codevia AI"}
                 </div>
-                <p className="whitespace-pre-wrap leading-6">
-                  {message.content}
-                </p>
+                {message.role === "assistant" ? (
+                  <AssistantMarkdown content={message.content} />
+                ) : (
+                  <p className="whitespace-pre-wrap leading-6">
+                    {message.content}
+                  </p>
+                )}
                 {message.citations?.length ? (
                   <div className="mt-3 border-t border-slate-700 pt-2">
                     <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-indigo-300">
