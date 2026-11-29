@@ -312,7 +312,7 @@ function GuestChatPage() {
         </a>
       </header>
 
-      <section className="mx-auto max-w-4xl px-6 pb-16 pt-8">
+      <section className="mx-auto w-full max-w-6xl px-6 pb-12 pt-8">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-300">
           No sign-in required
         </p>
@@ -325,11 +325,11 @@ function GuestChatPage() {
         </p>
 
         <section
-          className="glass mt-8 rounded-2xl p-4 shadow-2xl shadow-indigo-950/20 sm:p-6"
+          className="glass mt-8 flex min-h-[60vh] flex-col rounded-2xl p-4 shadow-2xl shadow-indigo-950/20 sm:min-h-[68vh] sm:p-6"
           aria-label="Guest chat"
         >
           <div
-            className="min-h-72 max-h-[55vh] space-y-3 overflow-y-auto"
+            className="min-h-0 flex-1 space-y-3 overflow-y-auto"
             aria-live="polite"
             aria-relevant="additions"
           >
