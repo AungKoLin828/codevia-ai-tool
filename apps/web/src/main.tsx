@@ -139,8 +139,6 @@ function Login() {
   const [guestInput, setGuestInput] = useState("");
   const [guestBusy, setGuestBusy] = useState(false);
   const [guestError, setGuestError] = useState<string | null>(null);
-  // The hero card shows either the workflow preview or the no-sign-in demo chat.
-  const [previewTab, setPreviewTab] = useState<"preview" | "demo">("preview");
 
   async function sendGuestMessage() {
     const question = guestInput.trim();
@@ -289,96 +287,8 @@ function Login() {
           className="glass landing-preview rounded-2xl p-5 shadow-2xl shadow-indigo-950/20 sm:p-6"
           aria-label="Live product preview and demo chat"
         >
-          {/* Tab switcher: workflow preview or the no-sign-in demo chat. */}
-          <div
-            role="tablist"
-            aria-label="Preview mode"
-            className="flex gap-1 rounded-xl border border-slate-800 bg-slate-950/60 p-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={previewTab === "preview"}
-              onClick={() => setPreviewTab("preview")}
-              className={`flex-1 rounded-lg px-3 py-2 text-xs font-medium transition ${
-                previewTab === "preview"
-                  ? "bg-indigo-600 text-white"
-                  : "text-slate-300 hover:bg-slate-800 hover:text-white"
-              }`}
-            >
-              Workflow preview
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={previewTab === "demo"}
-              onClick={() => setPreviewTab("demo")}
-              className={`flex-1 rounded-lg px-3 py-2 text-xs font-medium transition ${
-                previewTab === "demo"
-                  ? "bg-indigo-600 text-white"
-                  : "text-slate-300 hover:bg-slate-800 hover:text-white"
-              }`}
-            >
-              Try demo chat
-            </button>
-          </div>
-
-          {previewTab === "preview" && (
-            <>
-              <div className="mt-5 flex items-center justify-between border-b border-slate-800 pb-4">
-                <div>
-                  <p className="text-xs text-slate-500">PROJECT WORKSPACE</p>
-                  <p className="mt-1 font-semibold text-slate-100">
-                    taskboard-app
-                  </p>
-                </div>
-                <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-xs text-emerald-300">
-                  READY
-                </span>
-              </div>
-              <div className="mt-5 space-y-2">
-                {[
-                  ["✓", "Requirements", "Saved"],
-                  ["✓", "Architecture", "Saved"],
-                  ["✓", "Database & API design", "Saved"],
-                  ["✓", "Implementation plan", "Saved"],
-                  ["✓", "Generated code", "Saved"],
-                ].map(([icon, title, status]) => (
-                  <div
-                    key={title}
-                    className="flex items-center gap-3 rounded-lg bg-slate-900/70 px-3 py-2.5"
-                  >
-                    <span className="text-emerald-400" aria-hidden="true">
-                      {icon}
-                    </span>
-                    <span className="flex-1 text-sm text-slate-200">
-                      {title}
-                    </span>
-                    <span className="text-xs text-slate-500">{status}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-5 rounded-lg border border-slate-800 bg-slate-950/70 p-3 font-mono text-xs leading-6 text-slate-400">
-                <div>
-                  <span className="text-indigo-300">src/</span>{" "}
-                  components/TaskBoard.tsx
-                </div>
-                <div>
-                  <span className="text-indigo-300">src/</span> api/tasks.ts
-                </div>
-                <div>
-                  <span className="text-indigo-300">prisma/</span>{" "}
-                  schema.prisma
-                </div>
-              </div>
-              <p className="mt-4 text-center text-xs text-slate-500">
-                Example workflow preview
-              </p>
-            </>
-          )}
-
-          {previewTab === "demo" && (
-            <>
+          {/* Try Codevia AI without signing in; no history is saved. */}
+          <div>
               <p className="mt-4 text-xs text-slate-400">
                 No sign-in needed. This demo chat is not saved — history is
                 cleared when you leave the page.
@@ -446,8 +356,38 @@ function Login() {
                   Clear chat
                 </button>
               )}
-            </>
-          )}
+          </div>
+        </div>
+      </section>
+
+      {/* VS Code extension availability notice. */}
+      <section className="mx-auto max-w-7xl px-6 pb-16">
+        <div
+          className="glass flex flex-col gap-4 rounded-2xl p-6 sm:flex-row sm:items-center"
+          aria-label="VS Code extension availability"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">
+              Also available for VS Code
+            </p>
+            <h3 className="mt-2 text-lg font-semibold text-white">
+              Codevia AI extension
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-slate-400">
+              Everything runs from chat right inside your editor: generate
+              source, review code, analyze errors, create tests, and ask
+              project knowledge. Sign in with secure one-time browser pairing —
+              no API key is ever entered into VS Code.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-col gap-2 text-sm">
+            <span className="rounded-lg border border-slate-700 bg-slate-950/60 px-3 py-2 font-mono text-xs text-slate-300">
+              Extensions panel → search “Codevia AI”
+            </span>
+            <span className="rounded-lg border border-slate-700 bg-slate-950/60 px-3 py-2 font-mono text-xs text-slate-300">
+              Open chat with Ctrl+Alt+D inside VS Code
+            </span>
+          </div>
         </div>
       </section>
 
@@ -510,37 +450,6 @@ function Login() {
               </li>
             ))}
           </ol>
-        </div>
-      </section>
-
-      {/* VS Code extension availability notice. */}
-      <section className="mx-auto max-w-7xl px-6 pb-20">
-        <div
-          className="glass flex flex-col gap-4 rounded-2xl p-6 sm:flex-row sm:items-center"
-          aria-label="VS Code extension availability"
-        >
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">
-              Also available for VS Code
-            </p>
-            <h3 className="mt-2 text-lg font-semibold text-white">
-              Codevia AI extension
-            </h3>
-            <p className="mt-2 text-sm leading-6 text-slate-400">
-              Everything runs from chat right inside your editor: generate
-              source, review code, analyze errors, create tests, and ask
-              project knowledge. Sign in with secure one-time browser pairing —
-              no API key is ever entered into VS Code.
-            </p>
-          </div>
-          <div className="flex shrink-0 flex-col gap-2 text-sm">
-            <span className="rounded-lg border border-slate-700 bg-slate-950/60 px-3 py-2 font-mono text-xs text-slate-300">
-              Extensions panel → search “Codevia AI”
-            </span>
-            <span className="rounded-lg border border-slate-700 bg-slate-950/60 px-3 py-2 font-mono text-xs text-slate-300">
-              Open chat with Ctrl+Alt+D inside VS Code
-            </span>
-          </div>
         </div>
       </section>
 
