@@ -3,10 +3,10 @@ import { requireAuth, requireAdmin, AuthError, createSession, clearSession, } fr
 import { githubOAuthConfig, githubLoginUrl, exchange, githubUser, upsertGithubUser, listGitHubRepositories, connectGitHubRepository, createGitHubRepository, disconnectGitHubRepository, updateGitHubSync, } from "./github.js";
 import { randomToken, sha256 } from "./crypto.js";
 import { prisma } from "./db.js";
-import { deleteAIProvider, listAIProviders, saveAIProvider, } from "./ai.js";
+import { deleteAIProvider, getGlobalSettings, listAIProviders, resolveDefaultProvider, saveAIProvider, updateDefaultProvider, } from "./ai.js";
 import { addKnowledgeDocument, addKnowledgeGitHub, addKnowledgeUrl, cancelQueuedRagIndexJob, deleteKnowledgeSource, enqueueRagIndexJob, indexProjectArtifacts, listRagIndexJobs, listKnowledgeSources, RagInputError, retryRagIndexJob, searchKnowledge, } from "./rag.js";
 import { getRagSettings, updateRagSettings, listRagTaskProfiles, updateRagTaskProfile, getEffectiveRagSettings, } from "./rag-config.js";
-import { create, chatWithAssistant, chatWithProject, detail, importProject, list, owner, rename, remove, removeImportedProject, startGenerateProject, startReviewProject, } from "./projects.js";
+import { create, chatWithAssistant, chatWithGuest, chatWithProject, detail, guestRateAllowed, importProject, list, owner, rename, remove, removeImportedProject, startGenerateProject, startReviewProject, } from "./projects.js";
 import { ensureAgent, registerAgent, queueJob, claimJob, } from "./agent.js";
 import { adminStats, deleteUser as deleteManagedUser, listUsers, setBlocked, setRole, } from "./admin.js";
 // Keep OAuth redirects as minimal responses with an explicit status.
@@ -253,6 +253,20 @@ export async function handleApi(req) {
             });
             return json({ success: true });
         }
+        // ---- Public guest chat (no sign-in required, no history stored) ----
+        if (path === "guest/chat" && req.method === "POST") {
+            const requestBody = await body(req);
+            // Rate-limit per client IP so the shared provider key cannot be abused.
+            const clientKey = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+                "local-client";
+            if (!guestRateAllowed(clientKey)) {
+                return error("Too many guest messages. Please try again shortly.", 429);
+            }
+            return json({
+                success: true,
+                ...(await chatWithGuest(requestBody.messages)),
+            });
+        }
         const user = await requireAuth(req);
         const aiProviderMatch = path.match(/^ai\/providers\/(OPENROUTER|OPENAI|CUSTOM)$/);
         if (aiProviderMatch && req.method === "PUT") {
@@ -346,7 +360,7 @@ export async function handleApi(req) {
             if (typeof requestBody.projectId !== "string" || !requestBody.projectId) {
                 return error("A projectId is required", 400);
             }
-            const provider = requestBody.provider || "OPENROUTER";
+            const provider = await resolveDefaultProvider(requestBody.provider);
             if (!isAIProvider(provider)) {
                 return error("Unsupported AI provider", 400);
             }
@@ -359,6 +373,25 @@ export async function handleApi(req) {
                 latencyMs: Date.now() - started,
                 ...result,
             });
+        }
+        // ---- Admin default AI provider (ADMIN role only) ----
+        if (path === "admin/ai/default-provider" && req.method === "GET") {
+            await requireAdmin(req);
+            return json({ success: true, settings: await getGlobalSettings() });
+        }
+        if (path === "admin/ai/default-provider" && req.method === "PUT") {
+            const admin = await requireAdmin(req);
+            const requestBody = await body(req);
+            try {
+                const settings = await updateDefaultProvider(requestBody.defaultProvider, admin.id);
+                return json({ success: true, settings });
+            }
+            catch (cause) {
+                const message = cause instanceof Error
+                    ? cause.message
+                    : "Could not update the default AI provider.";
+                return error(message, 400);
+            }
         }
         // ---- Admin user management (ADMIN role only) ----
         if (path === "admin/users" && req.method === "GET") {
@@ -420,7 +453,7 @@ export async function handleApi(req) {
             if (!supported.has(task))
                 return error("Unknown code task", 404);
             const requestBody = await body(req);
-            const provider = requestBody.provider || "OPENROUTER";
+            const provider = await resolveDefaultProvider(requestBody.provider);
             if (!isAIProvider(provider)) {
                 return error("Unsupported AI provider", 400);
             }
@@ -466,7 +499,7 @@ ${code.trim()}`
         if (path === "assistant/chat" && req.method === "POST") {
             // Dedicated VS Code extension assistant chat, independent of any project.
             const requestBody = await body(req);
-            const provider = requestBody.provider || "OPENROUTER";
+            const provider = await resolveDefaultProvider(requestBody.provider);
             if (!isAIProvider(provider)) {
                 return error("Unsupported AI provider", 400);
             }
@@ -519,7 +552,7 @@ ${code.trim()}`
             }
             if (action === "rag/jobs" && req.method === "POST") {
                 const requestBody = await body(req);
-                const provider = requestBody.provider || "OPENROUTER";
+                const provider = await resolveDefaultProvider(requestBody.provider);
                 if (!isAIProvider(provider)) {
                     return error("Unsupported AI provider", 400);
                 }
@@ -554,7 +587,7 @@ ${code.trim()}`
                 if (req.method !== "POST")
                     return error("Method not allowed", 405);
                 const requestBody = await body(req);
-                const provider = requestBody.provider || "OPENROUTER";
+                const provider = await resolveDefaultProvider(requestBody.provider);
                 if (!isAIProvider(provider)) {
                     return error("Unsupported AI provider", 400);
                 }
@@ -698,7 +731,7 @@ ${code.trim()}`
             if ((action === "generate" || action === "modify") &&
                 req.method === "POST") {
                 const requestBody = await body(req);
-                const provider = requestBody.provider || "OPENROUTER";
+                const provider = await resolveDefaultProvider(requestBody.provider);
                 if (!isAIProvider(provider)) {
                     return error("Unsupported AI provider", 400);
                 }
@@ -712,7 +745,7 @@ ${code.trim()}`
             }
             if (action === "review" && req.method === "POST") {
                 const requestBody = await body(req);
-                const provider = requestBody.provider || "OPENROUTER";
+                const provider = await resolveDefaultProvider(requestBody.provider);
                 if (!isAIProvider(provider)) {
                     return error("Unsupported AI provider", 400);
                 }
@@ -724,7 +757,7 @@ ${code.trim()}`
             }
             if (action === "chat" && req.method === "POST") {
                 const requestBody = await body(req);
-                const provider = requestBody.provider || "OPENROUTER";
+                const provider = await resolveDefaultProvider(requestBody.provider);
                 if (!isAIProvider(provider)) {
                     return error("Unsupported AI provider", 400);
                 }

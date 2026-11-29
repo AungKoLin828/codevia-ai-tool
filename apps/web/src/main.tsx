@@ -258,17 +258,7 @@ function UserGuide() {
   );
 }
 
-// Landing screen and GitHub sign-in entry point for unauthenticated visitors.
-function Login() {
-  const [signingIn, setSigningIn] = useState(false);
-  function startGitHubLogin() {
-    if (signingIn) return;
-    setSigningIn(true);
-    api.login();
-  }
-
-  // Guest chat is stateless per request; nothing is stored server-side and the
-  // visible history lives only in this component until the page is closed.
+function GuestChatPage() {
   const [guestMessages, setGuestMessages] = useState<
     Array<{ role: "user" | "assistant"; content: string }>
   >([]);
@@ -302,6 +292,131 @@ function Login() {
     } finally {
       setGuestBusy(false);
     }
+  }
+
+  return (
+    <main className="landing min-h-screen">
+      <header className="landing-nav mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
+        <a
+          href="/"
+          className="inline-flex items-center"
+          aria-label="Codevia AI home"
+        >
+          <BrandWordmark />
+        </a>
+        <a
+          href="/"
+          className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-indigo-400 hover:text-white"
+        >
+          Back to home
+        </a>
+      </header>
+
+      <section className="mx-auto max-w-4xl px-6 pb-16 pt-8">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-300">
+          No sign-in required
+        </p>
+        <h1 className="mt-3 text-4xl font-bold tracking-tight text-white sm:text-5xl">
+          Guest chat
+        </h1>
+        <p className="mt-4 leading-7 text-slate-400">
+          Ask a question about Codevia AI or try a general coding question.
+          Messages are not saved and will be cleared when you leave this page.
+        </p>
+
+        <section
+          className="glass mt-8 rounded-2xl p-4 shadow-2xl shadow-indigo-950/20 sm:p-6"
+          aria-label="Guest chat"
+        >
+          <div
+            className="min-h-72 max-h-[55vh] space-y-3 overflow-y-auto"
+            aria-live="polite"
+            aria-relevant="additions"
+          >
+            {guestMessages.length === 0 && (
+              <p className="rounded-xl bg-slate-900/70 p-3 text-sm text-slate-400">
+                Ask a question to try the assistant.
+              </p>
+            )}
+            {guestMessages.map((message, index) => (
+              <div
+                key={index}
+                className={
+                  message.role === "user"
+                    ? "ml-auto max-w-[85%] rounded-2xl bg-indigo-600/80 px-4 py-2.5 text-sm text-white"
+                    : "max-w-[95%] rounded-2xl bg-slate-900/80 px-4 py-3 text-sm text-slate-200"
+                }
+              >
+                {message.role === "assistant" ? (
+                  <AssistantMarkdown content={message.content} />
+                ) : (
+                  <p className="whitespace-pre-wrap leading-6">
+                    {message.content}
+                  </p>
+                )}
+              </div>
+            ))}
+            {guestBusy && (
+              <p className="text-xs text-amber-300">Thinking…</p>
+            )}
+            {guestError && (
+              <p
+                className="rounded-xl bg-red-950/50 px-4 py-2.5 text-sm text-red-300"
+                role="alert"
+              >
+                {guestError}
+              </p>
+            )}
+          </div>
+          <div className="mt-4 flex gap-2">
+            <input
+              aria-label="Message"
+              value={guestInput}
+              onChange={(event) => setGuestInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  void sendGuestMessage();
+                }
+              }}
+              maxLength={2000}
+              placeholder="Ask a question… (Enter to send)"
+              className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-200 outline-none focus:border-indigo-500"
+            />
+            <button
+              type="button"
+              onClick={() => void sendGuestMessage()}
+              disabled={guestBusy || !guestInput.trim()}
+              className="shrink-0 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:cursor-wait disabled:opacity-50"
+            >
+              {guestBusy ? "Sending…" : "Send"}
+            </button>
+          </div>
+          {guestMessages.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setGuestMessages([]);
+                setGuestError(null);
+              }}
+              className="mt-3 text-xs text-slate-500 underline-offset-2 transition hover:text-slate-300 hover:underline"
+            >
+              Clear chat
+            </button>
+          )}
+        </section>
+      </section>
+    </main>
+  );
+}
+
+// Landing screen and GitHub sign-in entry point for unauthenticated visitors.
+function Login() {
+  const [signingIn, setSigningIn] = useState(false);
+  function startGitHubLogin() {
+    if (signingIn) return;
+    setSigningIn(true);
+    api.login();
   }
 
   const capabilities = [
@@ -351,6 +466,12 @@ function Login() {
           <BrandWordmark />
         </a>
         <nav className="flex items-center gap-3" aria-label="Public navigation">
+          <a
+            href="/guest-chat"
+            className="px-2 py-2 text-sm font-medium text-indigo-300 transition hover:text-indigo-200"
+          >
+            Try guest chat
+          </a>
           <a
             href="/guide"
             className="px-2 py-2 text-sm font-medium text-slate-300 transition hover:text-white"
@@ -419,86 +540,23 @@ function Login() {
           </p>
         </div>
 
-        <div
-          className="glass landing-preview rounded-2xl p-5 shadow-2xl shadow-indigo-950/20 sm:p-6"
-          aria-label="Live product preview and demo chat"
-        >
-          {/* Try Codevia AI without signing in; no history is saved. */}
-          <div>
-              <p className="mt-4 text-xs text-slate-400">
-                No sign-in needed. This demo chat is not saved — history is
-                cleared when you leave the page.
-              </p>
-              <div className="mt-3 max-h-72 space-y-3 overflow-y-auto">
-                {guestMessages.length === 0 && (
-                  <p className="rounded-xl bg-slate-900/70 p-3 text-sm text-slate-400">
-                    Ask a question about Codevia AI or a general coding
-                    question to try the assistant.
-                  </p>
-                )}
-                {guestMessages.map((message, index) => (
-                  <div
-                    key={index}
-                    className={
-                      message.role === "user"
-                        ? "ml-auto max-w-[85%] rounded-2xl bg-indigo-600/80 px-4 py-2.5 text-sm text-white"
-                        : "max-w-[95%] rounded-2xl bg-slate-900/80 px-4 py-3 text-sm text-slate-200"
-                    }
-                  >
-                    {message.role === "assistant" ? (
-                      <AssistantMarkdown content={message.content} />
-                    ) : (
-                      <p className="whitespace-pre-wrap leading-6">
-                        {message.content}
-                      </p>
-                    )}
-                  </div>
-                ))}
-                {guestBusy && (
-                  <p className="text-xs text-amber-300">Thinking…</p>
-                )}
-                {guestError && (
-                  <p className="rounded-xl bg-red-950/50 px-4 py-2.5 text-sm text-red-300">
-                    {guestError}
-                  </p>
-                )}
-              </div>
-              <div className="mt-3 flex gap-2">
-                <input
-                  value={guestInput}
-                  onChange={(event) => setGuestInput(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && !event.shiftKey) {
-                      event.preventDefault();
-                      void sendGuestMessage();
-                    }
-                  }}
-                  maxLength={2000}
-                  placeholder="Ask a question… (Enter to send)"
-                  className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-sm text-slate-200 outline-none focus:border-indigo-500"
-                />
-                <button
-                  type="button"
-                  onClick={() => void sendGuestMessage()}
-                  disabled={guestBusy || !guestInput.trim()}
-                  className="shrink-0 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:cursor-wait disabled:opacity-50"
-                >
-                  {guestBusy ? "Sending…" : "Send"}
-                </button>
-              </div>
-              {guestMessages.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setGuestMessages([]);
-                    setGuestError(null);
-                  }}
-                  className="mt-2 text-xs text-slate-500 underline-offset-2 transition hover:text-slate-300 hover:underline"
-                >
-                  Clear chat
-                </button>
-              )}
-          </div>
+        <div className="glass landing-preview rounded-2xl p-7 shadow-2xl shadow-indigo-950/20 sm:p-9">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-300">
+            No sign-in required
+          </p>
+          <h2 className="mt-4 text-2xl font-bold text-white">
+            Try Codevia AI in a separate guest chat.
+          </h2>
+          <p className="mt-3 text-sm leading-6 text-slate-400">
+            Ask a coding question without creating an account. Guest
+            conversations are private to this page and are never saved.
+          </p>
+          <a
+            href="/guest-chat"
+            className="mt-6 inline-flex rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white transition hover:bg-indigo-500"
+          >
+            Open guest chat <span className="ml-2" aria-hidden="true">→</span>
+          </a>
         </div>
       </section>
 
@@ -604,6 +662,12 @@ function Login() {
               className="ml-2 text-indigo-300 hover:text-indigo-200"
             >
               User guide
+            </a>
+            <a
+              href="/guest-chat"
+              className="ml-2 text-indigo-300 hover:text-indigo-200"
+            >
+              Guest chat
             </a>
           </span>
           <span>
@@ -1832,11 +1896,12 @@ function StatCard({ label, value }: { label: string; value: number }) {
 function Root() {
   const pathname = window.location.pathname.replace(/\/+$/, "");
   const isPublicGuide = pathname === "/guide";
+  const isGuestChatPage = pathname === "/guest-chat";
   const isAdminPage = pathname === "/admin";
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
-    if (isPublicGuide) return;
+    if (isPublicGuide || isGuestChatPage) return;
     // Resolve authentication once; the router sends expired sessions back to login.
     // A failed session lookup is treated as signed out, while loading always completes.
     api
@@ -1844,8 +1909,9 @@ function Root() {
       .then((response) => setUser(response.user))
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [isPublicGuide]);
+  }, [isPublicGuide, isGuestChatPage]);
   if (isPublicGuide) return <UserGuide />;
+  if (isGuestChatPage) return <GuestChatPage />;
   if (loading) {
     return (
       <div className="min-h-screen grid place-items-center bg-slate-950 text-slate-200">

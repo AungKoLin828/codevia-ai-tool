@@ -1,5 +1,5 @@
 import { prisma } from "./db.js";
-import { assertAIProviderConfigured, generate, SYSTEM, } from "./ai.js";
+import { assertAIProviderConfigured, generate, resolveDefaultProvider, SYSTEM, } from "./ai.js";
 import { searchKnowledge } from "./rag.js";
 import { owner } from "./project-access.js";
 import { getEffectiveRagSettings } from "./rag-config.js";
@@ -237,6 +237,74 @@ export async function chatWithAssistant(userId, inputMessages, provider = "OPENR
         },
         ...messages,
     ], provider, undefined, userId);
+    if (!response.text.trim()) {
+        throw new Error("The AI provider returned an empty chat response");
+    }
+    return { answer: response.text.trim() };
+}
+/**
+ * Public guest chat for visitors who have not signed in. Message history is
+ * not persisted anywhere — the client supplies the current message only, the
+ * answer is returned, and nothing is written to the database. Requests are
+ * rate-limited by remote address to prevent abuse of the shared provider key.
+ */
+const guestRateBuckets = new Map();
+const GUEST_RATE_LIMIT = 10; // messages
+const GUEST_RATE_WINDOW_MS = 60_000; // per minute
+export function guestRateAllowed(key) {
+    const now = Date.now();
+    const hits = (guestRateBuckets.get(key) || []).filter((time) => now - time < GUEST_RATE_WINDOW_MS);
+    if (hits.length >= GUEST_RATE_LIMIT) {
+        guestRateBuckets.set(key, hits);
+        return false;
+    }
+    hits.push(now);
+    guestRateBuckets.set(key, hits);
+    if (guestRateBuckets.size > 5000) {
+        for (const [bucketKey, times] of guestRateBuckets) {
+            if (times.every((time) => now - time >= GUEST_RATE_WINDOW_MS)) {
+                guestRateBuckets.delete(bucketKey);
+            }
+        }
+    }
+    return true;
+}
+export async function chatWithGuest(inputMessages) {
+    if (!Array.isArray(inputMessages) ||
+        inputMessages.length === 0 ||
+        inputMessages.length > 6) {
+        throw new Error("Chat must include between 1 and 6 messages");
+    }
+    const messages = inputMessages.map((message) => {
+        if (!message || typeof message !== "object") {
+            throw new Error("Chat contains an invalid message");
+        }
+        const candidate = message;
+        if ((candidate.role !== "user" && candidate.role !== "assistant") ||
+            typeof candidate.content !== "string" ||
+            !candidate.content.trim() ||
+            candidate.content.length > 2000) {
+            throw new Error("Chat messages must be non-empty and 2,000 characters or fewer");
+        }
+        return {
+            role: candidate.role,
+            content: candidate.content.trim(),
+        };
+    });
+    if (messages[messages.length - 1].role !== "user") {
+        throw new Error("The latest chat message must be a user question");
+    }
+    const provider = await resolveDefaultProvider(undefined);
+    const response = await generate([
+        {
+            role: "system",
+            content: SYSTEM +
+                "\nYou are the Codevia AI guest assistant on the public landing page. Answer the user clearly and helpfully. " +
+                "You can describe the product's chat-driven generation, review, and knowledge features and answer general coding questions. " +
+                "Do not claim to have created projects, files, or account data; full features require signing in. Answer in plain text.",
+        },
+        ...messages,
+    ], provider, undefined, undefined);
     if (!response.text.trim()) {
         throw new Error("The AI provider returned an empty chat response");
     }
