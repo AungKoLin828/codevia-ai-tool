@@ -1289,33 +1289,78 @@ function App({ user }: { user: User }) {
                     isActive ? "bg-slate-800" : "hover:bg-slate-900"
                   }`}
                 >
-                  <button
-                    onClick={() => void selectProject(project.id)}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left"
-                    aria-current={isActive ? "true" : undefined}
-                  >
-                    <span
-                      className="shrink-0 text-xs text-slate-500"
-                      aria-hidden="true"
+                  {isActive && renamingProject ? (
+                    <form
+                      className="px-3 pb-2"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void renameSelectedProject();
+                      }}
                     >
-                      ▸
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-sm text-slate-200">
-                      {project.name}
-                    </span>
-                    <span
-                      className={`shrink-0 text-[10px] uppercase ${
-                        project.status === "FAILED"
-                          ? "text-red-300"
-                          : project.status === "GENERATING"
-                            ? "text-amber-300"
-                            : "text-emerald-300/80"
-                      }`}
+                      <input
+                        autoFocus
+                        aria-label="Chat name"
+                        maxLength={120}
+                        value={renameDraft}
+                        onChange={(event) => setRenameDraft(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape") {
+                            event.preventDefault();
+                            setRenamingProject(false);
+                          }
+                        }}
+                        disabled={renameSaving}
+                        className="w-full rounded-md border border-slate-600 bg-slate-950 px-2 py-1.5 text-sm text-slate-200 outline-none focus:border-indigo-500 disabled:opacity-60"
+                      />
+                      <div className="mt-1 flex gap-1">
+                        <button
+                          type="submit"
+                          disabled={renameSaving || !renameDraft.trim()}
+                          className="rounded-md bg-indigo-600 px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-indigo-500 disabled:cursor-wait disabled:opacity-50"
+                        >
+                          {renameSaving ? "Saving..." : "Save"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={renameSaving}
+                          onClick={() => setRenamingProject(false)}
+                          className="rounded-md border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 transition hover:border-slate-500 disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <button
+                      onClick={() => void selectProject(project.id)}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left"
+                      aria-current={isActive ? "true" : undefined}
                     >
-                      {project.status === "READY" ? "" : project.status}
-                    </span>
-                  </button>
-                  {isActive && (
+                      <span
+                        className="shrink-0 text-xs text-slate-500"
+                        aria-hidden="true"
+                      >
+                        ▸
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-sm text-slate-200">
+                        {project.name}
+                      </span>
+                      <span
+                        className={`shrink-0 text-[10px] uppercase ${
+                          project.status === "FAILED"
+                            ? "text-red-300"
+                            : project.status === "GENERATING"
+                              ? "text-amber-300"
+                              : "text-emerald-300/80"
+                        }`}
+                      >
+                        {project.status === "READY" || project.status === "DRAFT"
+                          ? ""
+                          : project.status}
+                      </span>
+                    </button>
+                  )}
+                  {isActive && !renamingProject && (
                     <div className="flex gap-1 px-3 pb-2">
                       <button
                         type="button"
