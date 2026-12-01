@@ -1,6 +1,14 @@
-import "dotenv/config";
+import { loadEnvFile } from "node:process";
 import { PrismaClient } from "../generated/prisma/client.js";
 import { PrismaPg } from "@prisma/adapter-pg";
+try {
+    loadEnvFile();
+}
+catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+        throw error;
+    }
+}
 // Fail during startup rather than allowing requests to proceed without a database.
 const url = process.env.DATABASE_URL;
 if (!url) {
