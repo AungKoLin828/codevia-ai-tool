@@ -2,8 +2,17 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import type { Prisma } from "../generated/prisma/client.js";
 import { isRetryableProviderStatus } from "../../packages/ai-engine/provider-routing.js";
+import {
+  approveFreeModel,
+  evaluateModelPolicy,
+} from "../../packages/model-registry/index.js";
 import { prisma } from "./db.js";
 import { decrypt, encrypt } from "./crypto.js";
+import {
+  estimateTextTokens,
+  finishAIUsage,
+  reserveAIUsage,
+} from "./usage.js";
 
 // Shared chat shape used by provider adapters and project workflows.
 export type Message = {
@@ -64,6 +73,22 @@ function isProvider(value: unknown): value is Provider {
   return (
     value === "OPENROUTER" || value === "OPENAI" || value === "CUSTOM"
   );
+}
+
+/** Load persisted admin approvals and reject models before sending a request. */
+async function assertModelAllowed(provider: Provider, model: string) {
+  const settings = await prisma.globalSettings.findFirst({
+    select: { approvedModels: true },
+  });
+  if (Array.isArray(settings?.approvedModels)) {
+    for (const id of settings.approvedModels) {
+      if (typeof id === "string") approveFreeModel(id);
+    }
+  }
+  const decision = evaluateModelPolicy({ id: model, provider });
+  if (decision.eligibility !== "approved") {
+    throw new Error(`Model "${model}" is blocked: ${decision.reason}`);
+  }
 }
 
 /**
@@ -276,6 +301,7 @@ export async function saveAIProvider(
   });
   const apiKey = input.apiKey?.trim();
   const model = input.model?.trim() || null;
+  if (model) await assertModelAllowed(provider, model);
   const baseUrl =
     provider === "CUSTOM" && input.baseUrl
       ? await validateCustomBaseUrl(input.baseUrl.trim())
@@ -433,17 +459,19 @@ async function resolveProviderConfig(
   const model =
     saved?.model ||
     (provider === "OPENROUTER"
-      ? process.env.OPENROUTER_MODEL || "openrouter/free"
+      ? process.env.OPENROUTER_MODEL ||
+        "meta-llama/llama-3.3-70b-instruct:free"
       : provider === "OPENAI"
         ? "gpt-4o-mini"
         : undefined);
+  if (!model) throw new Error("Enter a model name in AI provider settings.");
+  await assertModelAllowed(provider, model);
   const baseUrl =
     provider === "OPENROUTER"
       ? process.env.OPENROUTER_URL || "https://openrouter.ai/api/v1"
       : provider === "OPENAI"
         ? "https://api.openai.com/v1"
         : saved?.baseUrl;
-  if (!model) throw new Error("Enter a model name in AI provider settings.");
   if (!baseUrl) throw new Error("Custom provider endpoint is missing.");
   const fallbackProvider =
     saved?.fallbackProvider === "OPENROUTER" ||
@@ -567,53 +595,129 @@ export async function generate(
     throw new Error("Unsupported AI provider");
   }
   const config = await resolveProviderConfig(provider, userId);
-  try {
-    return await openAICompatible(messages, provider, {
-      ...config,
-      model: model || config.model,
-    });
-  } catch (primaryFailure) {
-    const fallbackProvider = config.fallbackProvider;
-    if (
-      !(primaryFailure instanceof ProviderRequestError) ||
-      !primaryFailure.canFallback ||
-      !fallbackProvider ||
-      !userId
-    ) {
-      throw primaryFailure;
-    }
-
-    try {
-      const fallbackConfig = await resolveProviderConfig(
-        fallbackProvider,
+  const requestedModel = model || config.model;
+  const inputTokenEstimate = estimateTextTokens(
+    messages.map((message) => message.content).join("\n"),
+  );
+  const reservation = userId
+    ? await reserveAIUsage({
         userId,
-      );
-      const fallbackModel = config.fallbackModel || fallbackConfig.model;
-      const result = await openAICompatible(messages, fallbackProvider, {
-        ...fallbackConfig,
-        model: fallbackModel,
+        provider,
+        model: requestedModel,
+        task: "generation",
+        inputTokens: inputTokenEstimate,
+        maxOutputTokens: config.maxTokens ?? undefined,
+      })
+    : undefined;
+  const startedAt = Date.now();
+  try {
+    let result: Awaited<ReturnType<typeof openAICompatible>>;
+    try {
+      result = await openAICompatible(messages, provider, {
+        ...config,
+        model: requestedModel,
+        ...(reservation ? { maxTokens: reservation.reservedOutputTokens } : {}),
       });
-      console.warn("AI provider fallback succeeded", {
-        primaryProvider: provider,
-        primaryModel: model || config.model,
-        fallbackProvider: result.provider,
-        fallbackModel: result.model,
-      });
-      return { ...result, fallbackUsed: true };
     } catch (fallbackFailure) {
-      const primaryMessage =
-        primaryFailure instanceof Error
-          ? primaryFailure.message
-          : "Primary AI provider failed.";
-      const fallbackMessage =
-        fallbackFailure instanceof Error
+      const fallbackProvider = config.fallbackProvider;
+      if (
+        !(fallbackFailure instanceof ProviderRequestError) ||
+        !fallbackFailure.canFallback ||
+        !fallbackProvider ||
+        !userId
+      ) {
+        throw fallbackFailure;
+      }
+
+      await prisma.providerHealth.create({
+        data: {
+          provider,
+          status: "unhealthy",
+          latencyMs: Date.now() - startedAt,
+          error: fallbackFailure.message.slice(0, 500),
+        },
+      });
+      try {
+        const fallbackConfig = await resolveProviderConfig(fallbackProvider, userId);
+        result = await openAICompatible(messages, fallbackProvider, {
+          ...fallbackConfig,
+          model: config.fallbackModel || fallbackConfig.model,
+          ...(reservation ? { maxTokens: reservation.reservedOutputTokens } : {}),
+        });
+        console.warn("AI provider fallback succeeded", {
+          primaryProvider: provider,
+          primaryModel: requestedModel,
+          fallbackProvider: result.provider,
+          fallbackModel: result.model,
+        });
+      } catch (fallbackError) {
+        const primaryMessage = fallbackFailure instanceof Error
           ? fallbackFailure.message
+          : "Primary AI provider failed.";
+        const fallbackMessage = fallbackError instanceof Error
+          ? fallbackError.message
           : "Unknown fallback provider failure.";
-      throw new Error(
-        `${primaryMessage} Configured ${providerLabel(fallbackProvider)} fallback failed: ${fallbackMessage}`,
-      );
+        throw new Error(
+          `${primaryMessage} Configured ${providerLabel(fallbackProvider)} fallback failed: ${fallbackMessage}`,
+        );
+      }
+    }
+    if (reservation) {
+      await finishAIUsage(reservation, {
+        provider: result.provider,
+        model: result.model,
+        inputTokens: usageCount(result.usage, ["prompt_tokens", "input_tokens"], inputTokenEstimate),
+        outputTokens: usageCount(result.usage, ["completion_tokens", "output_tokens"], estimateTextTokens(result.text)),
+        status: "SUCCEEDED",
+        latencyMs: Date.now() - startedAt,
+      });
+    } else {
+      await prisma.providerHealth.create({
+        data: {
+          provider: result.provider,
+          status: "healthy",
+          latencyMs: Date.now() - startedAt,
+        },
+      });
+    }
+    return result;
+  } catch (cause) {
+    if (reservation) {
+      await finishAIUsage(reservation, {
+        provider,
+        model: requestedModel,
+        inputTokens: inputTokenEstimate,
+        outputTokens: 0,
+        status: "FAILED",
+        latencyMs: Date.now() - startedAt,
+        error: cause instanceof Error ? cause.message : "AI provider request failed",
+      });
+    } else {
+      await prisma.providerHealth.create({
+        data: {
+          provider,
+          status: "unhealthy",
+          latencyMs: Date.now() - startedAt,
+          error: cause instanceof Error ? cause.message.slice(0, 500) : "AI provider request failed",
+        },
+      });
+    }
+    throw cause;
+  }
+}
+
+function usageCount(
+  usage: Prisma.InputJsonObject,
+  keys: string[],
+  fallback: number,
+): number {
+  for (const key of keys) {
+    const value = usage[key];
+    if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
+      return Math.floor(value);
     }
   }
+  return fallback;
 }
 
 export function embeddingModel(provider: Provider) {
@@ -641,6 +745,18 @@ export async function embed(
   }
 
   const model = embeddingModel(provider);
+  await assertModelAllowed(provider, model);
+  const inputTokenEstimate = estimateTextTokens(texts.join("\n"));
+  const reservation = await reserveAIUsage({
+    userId,
+    provider,
+    model,
+    task: "embedding",
+    inputTokens: inputTokenEstimate,
+    maxOutputTokens: 1,
+    embeddingItems: texts.length,
+  });
+  const startedAt = Date.now();
   const headers: Record<string, string> = {
     "content-type": "application/json",
     authorization: "Bearer " + config.apiKey,
@@ -650,59 +766,83 @@ export async function embed(
     headers["X-Title"] = "Codevia AI";
   }
 
-  const response = await fetch(`${config.baseUrl}/embeddings`, {
-    method: "POST",
-    headers,
-    redirect: "error",
-    body: JSON.stringify({ model, input: texts }),
-    signal: AbortSignal.timeout(timeout()),
-  });
-  const raw = await response.text();
-  if (!response.ok) {
-    throw new Error(
-      `${providerLabel(provider)} embedding request failed with HTTP ${response.status}. Configure a provider that supports the embeddings API and check RAG_EMBEDDING_MODEL.`,
-    );
-  }
-
-  let data: unknown;
+  let usage: Prisma.InputJsonObject = {};
+  let vectors: number[][];
   try {
-    data = JSON.parse(raw);
-  } catch {
-    throw new Error(`${providerLabel(provider)} returned invalid embedding JSON.`);
-  }
-  if (!isRecord(data) || !Array.isArray(data.data)) {
-    throw new Error(`${providerLabel(provider)} returned an invalid embedding response.`);
+    const response = await fetch(`${config.baseUrl}/embeddings`, {
+      method: "POST",
+      headers,
+      redirect: "error",
+      body: JSON.stringify({ model, input: texts }),
+      signal: AbortSignal.timeout(timeout()),
+    });
+    const raw = await response.text();
+    if (!response.ok) {
+      throw new Error(
+        `${providerLabel(provider)} embedding request failed with HTTP ${response.status}. Configure a provider that supports the embeddings API and check RAG_EMBEDDING_MODEL.`,
+      );
+    }
+
+    let data: unknown;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      throw new Error(`${providerLabel(provider)} returned invalid embedding JSON.`);
+    }
+    if (!isRecord(data) || !Array.isArray(data.data)) {
+      throw new Error(`${providerLabel(provider)} returned an invalid embedding response.`);
+    }
+    if (isRecord(data.usage)) usage = data.usage as Prisma.InputJsonObject;
+
+    vectors = Array(texts.length);
+    for (const entry of data.data) {
+      if (
+        !isRecord(entry) ||
+        typeof entry.index !== "number" ||
+        !Number.isInteger(entry.index) ||
+        entry.index < 0 ||
+        entry.index >= texts.length ||
+        !Array.isArray(entry.embedding) ||
+        entry.embedding.length === 0 ||
+        !entry.embedding.every(
+          (value) => typeof value === "number" && Number.isFinite(value),
+        )
+      ) {
+        throw new Error(`${providerLabel(provider)} returned invalid embedding vectors.`);
+      }
+      if (vectors[entry.index]) {
+        throw new Error(`${providerLabel(provider)} returned duplicate embedding vectors.`);
+      }
+      vectors[entry.index] = entry.embedding as number[];
+    }
+    if (vectors.some((vector) => !vector)) {
+      throw new Error(`${providerLabel(provider)} returned an incomplete embedding response.`);
+    }
+    const dimensions = vectors[0].length;
+    if (vectors.some((vector) => vector.length !== dimensions)) {
+      throw new Error(`${providerLabel(provider)} returned inconsistent embedding dimensions.`);
+    }
+  } catch (cause) {
+    await finishAIUsage(reservation, {
+      provider,
+      model,
+      inputTokens: inputTokenEstimate,
+      outputTokens: 0,
+      status: "FAILED",
+      latencyMs: Date.now() - startedAt,
+      error: cause instanceof Error ? cause.message : "Embedding request failed",
+    });
+    throw cause;
   }
 
-  const vectors: number[][] = Array(texts.length);
-  for (const entry of data.data) {
-    if (
-      !isRecord(entry) ||
-      typeof entry.index !== "number" ||
-      !Number.isInteger(entry.index) ||
-      entry.index < 0 ||
-      entry.index >= texts.length ||
-      !Array.isArray(entry.embedding) ||
-      entry.embedding.length === 0 ||
-      !entry.embedding.every(
-        (value) => typeof value === "number" && Number.isFinite(value),
-      )
-    ) {
-      throw new Error(`${providerLabel(provider)} returned invalid embedding vectors.`);
-    }
-    if (vectors[entry.index]) {
-      throw new Error(`${providerLabel(provider)} returned duplicate embedding vectors.`);
-    }
-    vectors[entry.index] = entry.embedding as number[];
-  }
-  if (vectors.some((vector) => !vector)) {
-    throw new Error(`${providerLabel(provider)} returned an incomplete embedding response.`);
-  }
-  const dimensions = vectors[0].length;
-  if (vectors.some((vector) => vector.length !== dimensions)) {
-    throw new Error(`${providerLabel(provider)} returned inconsistent embedding dimensions.`);
-  }
-
+  await finishAIUsage(reservation, {
+    provider,
+    model,
+    inputTokens: usageCount(usage, ["prompt_tokens", "input_tokens"], inputTokenEstimate),
+    outputTokens: 0,
+    status: "SUCCEEDED",
+    latencyMs: Date.now() - startedAt,
+  });
   return vectors;
 }
 

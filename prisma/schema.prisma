@@ -160,6 +160,8 @@ model User {
   auditLogs            AuditLog[]
   airequests           AIRequest[]
   pairings             Pairing[]
+  memories             ProjectMemory[]
+  workflowRuns         WorkflowRun[]
 
   @@index([githubUsername])
   @@index([email])
@@ -207,6 +209,8 @@ model Project {
   gitRepositories  GitRepository[]
   members          ProjectMember[]
   aiRequests       AIRequest[]
+  memories         ProjectMemory[]
+  workflowRuns     WorkflowRun[]
 
   @@index([userId])
   @@index([userId, status])
@@ -466,9 +470,45 @@ model RagGlobalSettings {
 model GlobalSettings {
   id              String         @id @default(cuid())
   defaultProvider AIProviderType @default(OPENROUTER)
+  approvedModels  Json?
   updatedAt       DateTime       @updatedAt
   updatedByUserId String?
 }
+/** Audited execution of a workflow template or custom definition. */
+model WorkflowRun {
+  id           String   @id @default(cuid())
+  userId       String
+  projectId    String?
+  workflowId   String
+  status       String   @default("queued")
+  state        Json
+  error        String?
+  createdAt    DateTime @default(now())
+  finishedAt   DateTime?
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project      Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([projectId, createdAt])
+}
+
+/** Shared project/user memory consumed by the memory engine. */
+model ProjectMemory {
+  id        String   @id @default(cuid())
+  projectId String?
+  userId    String
+  category  String
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  expiresAt DateTime?
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([userId, category])
+  @@index([projectId, category])
+}
+
 /** Task-specific RAG profile overrides (one row per AI task). */
 model RagTaskProfile {
   id                 String   @id @default(cuid())
@@ -482,4 +522,214 @@ model RagTaskProfile {
   enableReranking    Boolean  @default(false)
   enableCitations    Boolean  @default(true)
   updatedAt          DateTime @updatedAt
+}
+
+model Skill {
+  id          String          @id @default(cuid())
+  skillId     String          @unique
+  name        String
+  description String?
+  category    String
+  enabled     Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  versions    SkillVersion[]
+  permissions SkillPermission[]
+  executions  SkillExecution[]
+
+  @@index([category, enabled])
+}
+
+model SkillVersion {
+  id             String   @id @default(cuid())
+  skillDbId      String
+  version        Int
+  instructions   String   @db.Text
+  inputSchema    Json
+  outputSchema   Json
+  permissions    Json
+  createdAt      DateTime @default(now())
+  skill          Skill    @relation(fields: [skillDbId], references: [id], onDelete: Cascade)
+
+  @@unique([skillDbId, version])
+  @@index([createdAt])
+}
+
+model SkillPermission {
+  id        String   @id @default(cuid())
+  skillDbId String
+  permission String
+  role      String   @default("USER")
+  createdAt DateTime @default(now())
+  skill     Skill    @relation(fields: [skillDbId], references: [id], onDelete: Cascade)
+
+  @@unique([skillDbId, permission, role])
+  @@index([permission])
+}
+
+model SkillExecution {
+  id        String   @id @default(cuid())
+  skillDbId String
+  userId    String
+  status    String
+  input     Json?
+  output    Json?
+  error     String?
+  createdAt DateTime @default(now())
+  skill     Skill    @relation(fields: [skillDbId], references: [id], onDelete: Cascade)
+
+  @@index([skillDbId, createdAt])
+  @@index([userId, createdAt])
+}
+
+model MCPServer {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  endpoint    String?
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  tools       MCPTool[]
+  executions  MCPExecutionLog[]
+
+  @@index([enabled])
+}
+
+model MCPTool {
+  id          String   @id @default(cuid())
+  serverId    String
+  name        String
+  description String?
+  action      String
+  inputSchema Json?
+  dangerous   Boolean  @default(false)
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  server      MCPServer @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  permissions MCPPermission[]
+  executions  MCPExecutionLog[]
+
+  @@unique([serverId, name])
+  @@index([action, enabled])
+}
+
+model MCPPermission {
+  id        String   @id @default(cuid())
+  toolId    String
+  role      String
+  allowed   Boolean  @default(false)
+  approved  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  tool      MCPTool  @relation(fields: [toolId], references: [id], onDelete: Cascade)
+
+  @@unique([toolId, role])
+}
+
+model MCPExecutionLog {
+  id        String    @id @default(cuid())
+  serverId  String
+  toolId    String
+  userId    String
+  approved  Boolean   @default(false)
+  status    String
+  input     Json?
+  output    Json?
+  error     String?
+  startedAt DateTime  @default(now())
+  finishedAt DateTime?
+  server    MCPServer @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  tool      MCPTool   @relation(fields: [toolId], references: [id], onDelete: Cascade)
+
+  @@index([serverId, startedAt])
+  @@index([toolId, startedAt])
+  @@index([userId, startedAt])
+}
+
+model AgentRun {
+  id        String   @id @default(cuid())
+  userId    String
+  projectId String?
+  role      String
+  status    String
+  input     Json?
+  output    Json?
+  error     String?
+  createdAt DateTime @default(now())
+  finishedAt DateTime?
+  tasks     AgentTask[]
+  executions AgentExecution[]
+
+  @@index([userId, createdAt])
+  @@index([projectId, createdAt])
+  @@index([role, status])
+}
+
+model AgentTask {
+  id        String   @id @default(cuid())
+  runId     String
+  sequence  Int
+  title     String
+  status    String
+  input     Json?
+  output    Json?
+  error     String?
+  createdAt DateTime @default(now())
+  run       AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, sequence])
+  @@index([status])
+}
+
+model AgentExecution {
+  id        String   @id @default(cuid())
+  runId     String
+  agentRole String
+  status    String
+  prompt    String   @db.Text
+  output    String?  @db.Text
+  createdAt DateTime @default(now())
+  run       AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, createdAt])
+}
+
+model UsageRecord {
+  id        String   @id @default(cuid())
+  userId    String?
+  provider  String
+  model     String?
+  task      String
+  inputTokens Int    @default(0)
+  outputTokens Int   @default(0)
+  embeddingItems Int @default(0)
+  estimatedCost Decimal? @db.Decimal(18, 8)
+  status    String
+  latencyMs Int?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([provider, createdAt])
+  @@index([status, createdAt])
+}
+
+model ProviderHealth {
+  id         String   @id @default(cuid())
+  provider   String
+  status     String
+  latencyMs  Int?
+  error      String?
+  checkedAt  DateTime @default(now())
+
+  @@index([provider, checkedAt])
+}
+
+model SystemMetric {
+  id        String   @id @default(cuid())
+  name      String
+  value     Float
+  labels    Json?
+  recordedAt DateTime @default(now())
+
+  @@index([name, recordedAt])
 }

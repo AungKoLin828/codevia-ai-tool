@@ -100,6 +100,7 @@ The pairing code expires after a short time and can only be used once. The local
 Open the Command Palette with `Ctrl+Shift+P` and search for `Codevia AI`.
 
 - **Open Chat** — send natural-language instructions to Codevia AI. Requests to create a new project use the project-generation workflow and save generated files into your workspace or a folder you select.
+- **Chat history** — reopening Chat restores the latest 50 messages for the active backend. The transcript is kept in VS Code storage with a local disk backup; use **Clear history** in the chat header to remove it.
 - **Generate Project** — choose a destination folder for each new project, request its structure and source files, preview proposed paths, and confirm whether to skip or overwrite existing files.
 - **Review Current File** — ask the hosted AI service to review the active source file; findings appear in VS Code's Problems panel.
 - **Review Workspace** — review eligible files from the open workspace, subject to size limits.
@@ -110,6 +111,7 @@ Open the Command Palette with `Ctrl+Shift+P` and search for `Codevia AI`.
 - **Index Current Workspace** — explicitly approve uploading eligible files to the selected Codevia project; repeat indexing updates changed files, skips unchanged files, and removes deleted workspace sources. VS Code ignore settings, sensitive-file exclusions, configured custom globs, and file/total size limits are applied.
 - **Search Project Knowledge** — run hybrid retrieval against the selected project's indexed sources and open cited workspace files at their source line ranges.
 - **Ask Project (RAG)** — ask questions through the shared project chat API, which retrieves authorized project knowledge and returns source citations.
+- **Run Workflow** — choose a shared workflow template for the selected project, review each step's status and output, and explicitly approve any gated step before continuing.
 - **Clear Findings** — clear Codevia AI review diagnostics.
 - **Chat progress and local actions** — see the actual request, file-save, verification, and review stages; AI-proposed build/test/inspection and package-install commands show live output in chat. The extension asks before running any command and restricts execution to its documented allowlist. Private model reasoning is not exposed.
 - **Chat action requests** — answer destination, create-files, overwrite/skip/cancel, and review prompts directly in the chat. Choosing a local folder opens the native folder picker.

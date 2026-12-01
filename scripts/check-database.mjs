@@ -3,11 +3,11 @@ import { PrismaClient } from "../src/generated/prisma/client.ts";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 // Use the same URL as the application so this diagnostic checks the real target.
-const connectionString = process.env.DATABASE_URL;
+const connectionString = process.env.DATABASE_URL || process.env.DIRECT_URL;
 
 if (!connectionString) {
   console.error(
-    "No database URL configured. Set DATABASE_URL in the project-root .env to your PostgreSQL connection string.",
+    "No database URL configured. Set DATABASE_URL or DIRECT_URL in the project-root .env to your PostgreSQL connection string.",
   );
   process.exitCode = 1;
 } else {
@@ -29,6 +29,52 @@ if (!connectionString) {
     console.log(`Current schema: ${target.schema}`);
     console.log(`Search path: ${target.search_path}`);
     console.log(`public."User": ${target.user_table ?? "MISSING"}`);
+
+    const requiredTables = await prisma.$queryRaw`
+      SELECT required.name, to_regclass(format('public.%I', required.name))::text AS table_name
+      FROM unnest(ARRAY[
+        'ProjectMemory',
+        'WorkflowRun',
+        'Skill',
+        'GlobalSettings',
+        'RagGlobalSettings',
+        'RagTaskProfile'
+      ]::text[]) AS required(name)
+    `;
+    const missingTables = requiredTables
+      .filter(({ table_name }) => !table_name)
+      .map(({ name }) => name);
+    for (const { name, table_name } of requiredTables) {
+      console.log(`public."${name}": ${table_name ?? "MISSING"}`);
+    }
+    if (missingTables.length > 0) {
+      console.error(
+        `Required tables are missing: ${missingTables.join(", ")}. Verify this database target, then run npm run prisma:deploy to apply checked-in migrations.`,
+      );
+      process.exitCode = 1;
+    }
+
+    const [migrationRegistry] = await prisma.$queryRaw`
+      SELECT to_regclass('public."_prisma_migrations"')::text AS table_name
+    `;
+    if (migrationRegistry.table_name) {
+      const migrations = await prisma.$queryRaw`
+        SELECT migration_name, finished_at, rolled_back_at
+        FROM public."_prisma_migrations"
+        ORDER BY started_at
+      `;
+      console.log("Prisma migration history:");
+      for (const migration of migrations) {
+        const status = migration.rolled_back_at
+          ? "rolled back"
+          : migration.finished_at
+            ? "applied"
+            : "unfinished";
+        console.log(`  ${migration.migration_name}: ${status}`);
+      }
+    } else {
+      console.log('Prisma migration history: public."_prisma_migrations" is MISSING');
+    }
 
     if (!target.user_table) {
       console.error(

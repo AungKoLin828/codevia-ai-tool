@@ -154,6 +154,9 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("codevia.searchProjectKnowledge", () =>
       searchProjectKnowledge(context, output),
     ),
+    vscode.commands.registerCommand("codevia.runWorkflow", () =>
+      runWorkflow(context, output),
+    ),
     vscode.commands.registerCommand("codevia.askProject", () =>
       askProject(context, output),
     ),
@@ -718,22 +721,72 @@ function getChatHistoryStateKey(): string {
 }
 
 /** The persisted chat transcript for the active backend, oldest first. */
-function getChatHistory(
-  context: vscode.ExtensionContext,
-): ChatHistoryEntry[] {
-  const stored = context.globalState.get<ChatHistoryEntry[]>(
-    getChatHistoryStateKey(),
-  );
+function normalizeChatHistory(stored: unknown): ChatHistoryEntry[] {
   if (!Array.isArray(stored)) return [];
   return stored
-    .filter(
-      (entry): entry is ChatHistoryEntry =>
-        Boolean(entry) &&
-        (entry.role === "user" || entry.role === "assistant") &&
-        typeof entry.text === "string" &&
-        entry.text.trim().length > 0,
-    )
-    .slice(-CHAT_HISTORY_LIMIT);
+    .filter(isChatHistoryEntry)
+    .slice(-CHAT_HISTORY_LIMIT)
+    .map((entry) => ({
+      role: entry.role,
+      text: entry.text.trim().slice(0, CHAT_HISTORY_MESSAGE_LIMIT),
+      at: entry.at,
+    }))
+    .filter((entry) => entry.text.length > 0);
+}
+
+function isChatHistoryEntry(value: unknown): value is ChatHistoryEntry {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "role" in value &&
+    (value.role === "user" || value.role === "assistant") &&
+    "text" in value &&
+    typeof value.text === "string" &&
+    value.text.trim().length > 0 &&
+    "at" in value &&
+    typeof value.at === "number" &&
+    Number.isFinite(value.at)
+  );
+}
+
+/** Restore from the disk mirror only when the VS Code state key is absent. */
+async function getChatHistory(
+  context: vscode.ExtensionContext,
+): Promise<ChatHistoryEntry[]> {
+  const key = getChatHistoryStateKey();
+  const stored = context.globalState.get<unknown>(key);
+  if (Array.isArray(stored)) return normalizeChatHistory(stored);
+
+  const file = vscode.Uri.joinPath(
+    context.globalStorageUri,
+    "chat-history",
+    `${getBackendEnvironment()}.json`,
+  );
+  try {
+    const bytes = await vscode.workspace.fs.readFile(file);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(Buffer.from(bytes).toString("utf8"));
+    } catch (error) {
+      getOutput().appendLine(
+        `[chat-history] Could not parse the saved transcript: ${String(error)}`,
+      );
+      return [];
+    }
+    const restored = normalizeChatHistory(parsed);
+    await context.globalState.update(key, restored);
+    return restored;
+  } catch (error) {
+    if (
+      !(error instanceof vscode.FileSystemError) ||
+      error.code !== "FileNotFound"
+    ) {
+      getOutput().appendLine(
+        `[chat-history] Could not restore the saved transcript: ${String(error)}`,
+      );
+    }
+    return [];
+  }
 }
 
 /** Append a chat message to the persisted transcript for the active backend. */
@@ -744,7 +797,7 @@ async function recordChatMessage(
 ): Promise<void> {
   const trimmed = text.trim();
   if (!trimmed) return;
-  const history = getChatHistory(context);
+  const history = await getChatHistory(context);
   history.push({
     role,
     text: trimmed.slice(0, CHAT_HISTORY_MESSAGE_LIMIT),
@@ -752,40 +805,37 @@ async function recordChatMessage(
   });
   const updated = history.slice(-CHAT_HISTORY_LIMIT);
   await context.globalState.update(getChatHistoryStateKey(), updated);
-  saveChatHistoryToDisk(context, updated);
+  await saveChatHistoryToDisk(context, updated);
 }
 
 /**
  * Mirror the persisted chat transcript to a JSON file on the local PC so it
- * survives even if VS Code's global state is reset. Written in the
- * background (fire-and-forget) so chat is never blocked by disk I/O.
+ * can be recovered if VS Code's global state is reset.
  * Location: <globalStorage>/chat-history/<backend>.json
  */
-function saveChatHistoryToDisk(
+async function saveChatHistoryToDisk(
   context: vscode.ExtensionContext,
   history: ChatHistoryEntry[],
-): void {
-  void (async () => {
-    try {
-      const dir = vscode.Uri.joinPath(context.globalStorageUri, "chat-history");
-      await vscode.workspace.fs.createDirectory(dir);
-      const file = vscode.Uri.joinPath(dir, `${getBackendEnvironment()}.json`);
-      await vscode.workspace.fs.writeFile(
-        file,
-        Buffer.from(JSON.stringify(history, null, 2), "utf8"),
-      );
-    } catch (error) {
-      getOutput().appendLine(
-        `[chat-history] Failed to save transcript to disk: ${String(error)}`,
-      );
-    }
-  })();
+): Promise<void> {
+  try {
+    const dir = vscode.Uri.joinPath(context.globalStorageUri, "chat-history");
+    await vscode.workspace.fs.createDirectory(dir);
+    const file = vscode.Uri.joinPath(dir, `${getBackendEnvironment()}.json`);
+    await vscode.workspace.fs.writeFile(
+      file,
+      Buffer.from(JSON.stringify(history, null, 2), "utf8"),
+    );
+  } catch (error) {
+    getOutput().appendLine(
+      `[chat-history] Failed to save transcript to disk: ${String(error)}`,
+    );
+  }
 }
 
 /** Remove the persisted chat transcript for the active backend. */
 async function clearChatHistory(context: vscode.ExtensionContext): Promise<void> {
   await context.globalState.update(getChatHistoryStateKey(), []);
-  saveChatHistoryToDisk(context, []);
+  await saveChatHistoryToDisk(context, []);
 }
 
 /** Selected AI provider for this backend; OpenRouter is the default. */
@@ -1577,7 +1627,9 @@ async function signOut(context: vscode.ExtensionContext): Promise<void> {
   refreshCommandsTree();
 }
 
-async function requireSession(context: vscode.ExtensionContext): Promise<void> {
+async function requireSession(
+  context: vscode.ExtensionContext,
+): Promise<{ role?: string }> {
   if (!(await context.secrets.get(getSessionSecretKey()))) {
     const action = await vscode.window.showInformationMessage(
       "Connect your Codevia AI account to the selected backend.",
@@ -1587,7 +1639,22 @@ async function requireSession(context: vscode.ExtensionContext): Promise<void> {
   }
   if (!(await context.secrets.get(getSessionSecretKey())))
     throw new Error("Sign in to your Codevia AI account first.");
-  await apiRequest(context, "/api/auth/me");
+  const { user } = await apiRequest<{ user: { role?: string } }>(
+    context,
+    "/api/auth/me",
+  );
+  return user;
+}
+
+async function requireAdminSession(
+  context: vscode.ExtensionContext,
+): Promise<void> {
+  const user = await requireSession(context);
+  if (user.role !== "ADMIN") {
+    throw new Error(
+      "Only administrators can add, re-index, or remove project knowledge sources.",
+    );
+  }
 }
 
 async function listProjects(
@@ -1708,6 +1775,92 @@ async function ensureProject(
   return created.project;
 }
 
+async function runWorkflow(
+  context: vscode.ExtensionContext,
+  output: vscode.OutputChannel,
+) {
+  const project = await chooseKnowledgeProject(context);
+  if (!project) return;
+  const { workflows } = await apiRequest<{
+    workflows: Array<{ id: string; name: string; description?: string }>;
+  }>(context, "/api/workflows");
+  if (!workflows.length) {
+    vscode.window.showWarningMessage("No workflow templates are available.");
+    return;
+  }
+  const selected = await vscode.window.showQuickPick(
+    workflows.map((workflow) => ({
+      label: workflow.name,
+      description: workflow.description,
+      workflow,
+    })),
+    {
+      title: `Run a workflow for ${project.name}`,
+      placeHolder: "Choose an approved workflow template",
+    },
+  );
+  if (!selected) return;
+
+  type WorkflowResult = {
+    runId: string;
+    status: string;
+    state: {
+      steps: Array<{
+        stepId: string;
+        status: string;
+        output?: string;
+        error?: string;
+      }>;
+    };
+  };
+  const run = async (input: {
+    templateId?: string;
+    runId?: string;
+    approved?: boolean;
+  }) =>
+    apiRequest<WorkflowResult>(context, "/api/workflows/run", {
+      method: "POST",
+      body: JSON.stringify({ ...input, projectId: project.id }),
+    });
+
+  try {
+    let result = await run({ templateId: selected.workflow.id });
+    while (result.status === "awaiting-approval") {
+      const approvalStep = result.state.steps.find(
+        (step) => step.status === "awaiting-approval",
+      );
+      if (!approvalStep) break;
+      const choice = await vscode.window.showWarningMessage(
+        `Workflow "${selected.workflow.name}" is waiting for approval at step "${approvalStep.stepId}".`,
+        "Approve and continue",
+        "Leave paused",
+      );
+      if (choice !== "Approve and continue") break;
+      result = await run({ runId: result.runId, approved: true });
+    }
+
+    output.appendLine(
+      `Workflow ${selected.workflow.name} (${result.runId}) finished with status: ${result.status}`,
+    );
+    for (const step of result.state.steps) {
+      output.appendLine(
+        `${step.stepId}: ${step.status}${step.error ? ` — ${step.error}` : ""}`,
+      );
+      if (step.output) output.appendLine(step.output);
+    }
+    output.show(true);
+    vscode.window.showInformationMessage(
+      `Workflow ${selected.workflow.name}: ${result.status}`,
+    );
+  } catch (cause) {
+    const message =
+      cause instanceof Error ? cause.message : "Workflow execution failed";
+    output.appendLine(`Workflow error: ${message}`);
+    output.show(true);
+    vscode.window.showErrorMessage(message);
+  }
+}
+
 type KnowledgeSource = {
   id: string;
   name: string;
@@ -1800,6 +1953,7 @@ async function indexWorkspace(
   output: vscode.OutputChannel,
 ): Promise<void> {
   try {
+    await requireAdminSession(context);
     const folder = await chooseKnowledgeWorkspace();
     if (!folder) return;
     const project = await chooseKnowledgeProject(context);
@@ -2947,15 +3101,10 @@ async function openChat(
     for (const resolve of pendingChatActions.values()) resolve(undefined);
     pendingChatActions.clear();
   });
-  // Restore the persisted chat transcript for this session/backend on open.
-  void panel.webview.postMessage({
-    type: "history",
-    entries: getChatHistory(context),
-  });
   panel.webview.html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${panel.webview.cspSource} https:; style-src ${panel.webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';"><title>Codevia AI</title><style>
   :root{color-scheme:dark;--bg:var(--vscode-sideBar-background);--panel:var(--vscode-editor-background);--fg:var(--vscode-foreground);--border:var(--vscode-panel-border);--accent:var(--vscode-button-background)}*{box-sizing:border-box}body{margin:0;padding:0;background:var(--bg);color:var(--fg);font:13px var(--vscode-font-family)}header{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--border)}header img{width:40px;height:40px;object-fit:contain;border-radius:8px}header h1{font-size:15px;margin:0 0 2px}header p{margin:0;opacity:.7;font-size:11px}.wrap{height:calc(100vh - 70px);display:flex;flex-direction:column}.messages{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}.msg{padding:9px 12px;border:1px solid var(--border);border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}.user{background:var(--vscode-textBlockQuote-background);align-self:flex-end;max-width:92%}.assistant{background:var(--panel);align-self:stretch}.steps{background:var(--panel);align-self:stretch;border:1px solid var(--border);border-radius:10px;padding:9px 12px;font-size:12px}.steps .title{font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:6px}.steps .spin{display:inline-block;width:11px;height:11px;border:2px solid var(--vscode-panel-border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}.steps.done .spin{display:none}.steps .step{display:flex;align-items:center;gap:7px;padding:2px 0;color:var(--vscode-descriptionForeground)}.steps .step .icon{width:13px;text-align:center;flex:none}.steps .step .label{overflow-wrap:anywhere}.steps .step.running{color:var(--fg)}.steps .step.done{color:var(--vscode-charts-green)}.steps .step.failed{color:var(--vscode-errorForeground)}.command-log{margin:6px 0 0;padding:8px;background:var(--bg);border-radius:5px;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:11px var(--vscode-editor-font-family)}@keyframes spin{to{transform:rotate(360deg)}}.status{font-size:11px;opacity:.7;padding:0 14px 4px}.settings{border-bottom:1px solid var(--border)}.settings details{padding:0 14px}.settings summary{cursor:pointer;padding:8px 0;font-size:12px;opacity:.85}.settings .setbody{display:flex;flex-direction:column;gap:8px;padding:4px 0 12px}.settings label{display:flex;flex-direction:column;gap:3px;font-size:11px;opacity:.9}.settings select{appearance:none;-webkit-appearance:none;background-color:var(--vscode-dropdown-background,var(--panel))!important;color:var(--vscode-dropdown-foreground,var(--fg))!important}.settings select,.settings input{padding:5px 8px;border:1px solid var(--border);border-radius:4px;background:var(--panel);color:var(--fg);font:inherit;font-size:12px}.settings .modelrow{display:flex;gap:6px}.settings .modelrow input{flex:1}input[list]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.8}datalist{background:var(--panel);color:var(--fg)}datalist option{background:var(--vscode-dropdown-background,var(--panel));color:var(--vscode-dropdown-foreground,var(--fg));padding:4px 8px}.settings .modelrow button{padding:4px 9px;font-size:12px;background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground);border:0;border-radius:4px;cursor:pointer}.settings .setrow{display:flex;align-items:center;justify-content:space-between;gap:8px}.settings #provStatus{font-size:11px;opacity:.75}.settings #provSave{background:var(--accent);color:var(--vscode-button-foreground);border:0;border-radius:4px;padding:6px 14px;cursor:pointer}.compose{padding:10px 12px 12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px}textarea{width:100%;resize:vertical;min-height:70px;max-height:220px;color:var(--fg);background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:9px;font:inherit}button{align-self:flex-end;background:var(--accent);color:var(--vscode-button-foreground);border:0;border-radius:5px;padding:7px 14px;cursor:pointer}button:disabled{opacity:.5} .hint{font-size:11px;opacity:.7}
   </style></head><body><header><img src="${logo}" alt="Codevia AI logo"><div style="flex:1"><h1>Codevia AI</h1><p>Copilot-style assistant · dedicated assistant API</p></div><button id="clearHistory" type="button" title="Clear this session's chat history" style="align-self:center;background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground);font-size:11px;padding:4px 10px">Clear history</button></header><div class="settings"><details><summary>⚙ AI provider &amp; API key</summary><div class="setbody"><label>Provider<select id="provSel"><option value="OPENROUTER">OpenRouter</option><option value="OPENAI">OpenAI</option><option value="CUSTOM">Custom OpenAI-compatible</option></select></label><label>Base URL (Custom only)<input id="provBase" placeholder="https://api.example.com/v1" spellcheck="false"></label><label>API key<input id="provKey" type="password" placeholder="Leave blank to keep saved key" autocomplete="off"></label><label>Model<div class="modelrow"><input id="provModel" list="modelList" placeholder="Model ID" spellcheck="false"><datalist id="modelList"></datalist><button id="loadModels" type="button" title="Load available models">↻</button></div></label><div class="setrow"><span id="provStatus"></span><button id="provSave">Save</button></div></div></details></div><div class="wrap"><div id="messages" class="messages"><div class="msg assistant">Hi! I'm Codevia AI. Ask me anything, or describe a feature and I'll run the workflow: plan → generate → save files to your workspace.</div></div><div id="status" class="status">Backend: ${escapeHtml(getBackendUrl())} · POST /api/assistant/chat</div><div class="compose"><textarea id="prompt" placeholder="Ask Codevia AI anything — build a feature, review code, explain, generate tests, or modify files…"></textarea><label class="hint"><input type="checkbox" id="includeContext" checked> Include the active source file as context (sensitive files are excluded)</label><button id="send">Send</button></div></div><script nonce="${nonce}">
-  const vscode=acquireVsCodeApi();const messages=document.getElementById('messages');const input=document.getElementById('prompt');const send=document.getElementById('send');const status=document.getElementById('status');const includeContext=document.getElementById('includeContext');const commandLogs=new Map();const clearHistory=document.getElementById('clearHistory');
+  const vscode=acquireVsCodeApi();const messages=document.getElementById('messages');const input=document.getElementById('prompt');const send=document.getElementById('send');const status=document.getElementById('status');const includeContext=document.getElementById('includeContext');const commandLogs=new Map();const clearHistory=document.getElementById('clearHistory');setTimeout(()=>vscode.postMessage({type:'ready'}),0);
   clearHistory.addEventListener('click',()=>{vscode.postMessage({type:'clearHistory'});});
   function renderHistoryItem(entry){const d=document.createElement('div');d.className='msg '+(entry.role==='user'?'user':'assistant');const when=new Date(entry.at||Date.now());d.textContent=(entry.role==='user'?'You':'Codevia AI')+' · '+when.toLocaleTimeString()+':\n'+(entry.text||'');messages.appendChild(d);}
   const provSel=document.getElementById('provSel'),provBase=document.getElementById('provBase'),provKey=document.getElementById('provKey'),provModel=document.getElementById('provModel'),provStatus=document.getElementById('provStatus'),provSave=document.getElementById('provSave'),loadModels=document.getElementById('loadModels'),modelList=document.getElementById('modelList');
@@ -3004,6 +3153,13 @@ async function openChat(
       model?: string;
       baseUrl?: string;
     }) => {
+      if (message.type === "ready") {
+        await panel.webview.postMessage({
+          type: "history",
+          entries: await getChatHistory(context),
+        });
+        return;
+      }
       if (message.type === "actionResponse" && message.actionId) {
         const resolve = pendingChatActions.get(message.actionId);
         if (resolve) {

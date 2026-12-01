@@ -16,7 +16,7 @@ test("health endpoint reports status without authentication", async () => {
   };
   assert.equal(body.success, true);
   assert.ok(["ok", "degraded"].includes(body.status));
-  assert.ok(["ok"].includes(body.database) || body.database.startsWith("unreachable"));
+  assert.ok(["ok", "unreachable"].includes(body.database));
   assert.ok(Array.isArray(body.providers));
   assert.ok(body.providers.some((p) => p.provider === "OPENROUTER"));
 });

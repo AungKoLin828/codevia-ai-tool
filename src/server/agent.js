@@ -1,4 +1,5 @@
 import { prisma } from "./db.js";
+import { evaluateJobPermission } from "../../packages/tool-engine/index.js";
 /** Find the user's registered local agent, if one has been paired. */
 export async function ensureAgent(userId) {
     // Keep compatible with the current Prisma schema: LocalAgent does not
@@ -25,7 +26,12 @@ export async function registerAgent(userId, input) {
     });
     return agent;
 }
-/** Queue a local operation only after checking project ownership and agent pairing. */
+/**
+ * Queue a local operation only after checking project ownership, agent
+ * pairing and the shared tool-permission policy. Destructive jobs and
+ * dangerous terminal commands are rejected until explicitly approved
+ * (approval flows through the job input's `approved` flag).
+ */
 export async function queueJob(userId, projectId, type, input) {
     const project = await prisma.project.findUnique({
         where: { id: projectId },
@@ -37,12 +43,23 @@ export async function queueJob(userId, projectId, type, input) {
     if (!agent) {
         throw new Error("No local agent paired");
     }
+    // Tool-permission gate: classify the operation and enforce approval.
+    const decision = evaluateJobPermission(String(type), input);
+    const approved = input?.approved === true;
+    if (decision.requiresApproval && !approved) {
+        const errorWithStatus = new Error(`${decision.reason} Resubmit with approved: true to confirm.`);
+        errorWithStatus.statusCode = 403;
+        throw errorWithStatus;
+    }
     return prisma.agentJob.create({
         data: {
             projectId,
             agentId: agent.id,
             type,
-            input,
+            input: {
+                ...(input && typeof input === "object" ? input : {}),
+                permission: decision,
+            },
         },
     });
 }

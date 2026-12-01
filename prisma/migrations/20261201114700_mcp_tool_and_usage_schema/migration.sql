@@ -1,0 +1,5 @@
+ALTER TABLE "MCPTool"
+ADD COLUMN "inputSchema" JSONB;
+
+ALTER TABLE "UsageRecord"
+ADD COLUMN "embeddingItems" INTEGER NOT NULL DEFAULT 0;

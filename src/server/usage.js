@@ -1,0 +1,129 @@
+import { prisma } from "./db.js";
+export class AIQuotaError extends Error {
+    status = 429;
+}
+function positiveLimit(name, fallback, maximum, environment) {
+    const raw = environment[name];
+    if (raw === undefined || raw.trim() === "")
+        return fallback;
+    const value = Number(raw);
+    if (!Number.isSafeInteger(value) || value < 1 || value > maximum) {
+        throw new Error(`${name} must be an integer between 1 and ${maximum}`);
+    }
+    return value;
+}
+export function parseDailyAIQuotaLimits(environment) {
+    return {
+        requests: positiveLimit("AI_DAILY_REQUEST_LIMIT", 100, 1_000_000, environment),
+        tokens: positiveLimit("AI_DAILY_TOKEN_LIMIT", 100_000, 100_000_000, environment),
+        outputTokensPerRequest: positiveLimit("AI_MAX_OUTPUT_TOKENS", 2_048, 32_000, environment),
+        embeddingItems: positiveLimit("AI_DAILY_EMBEDDING_ITEM_LIMIT", 5_000, 10_000_000, environment),
+    };
+}
+export function getDailyAIQuotaLimits() {
+    return parseDailyAIQuotaLimits(process.env);
+}
+export function estimateTextTokens(text) {
+    return Math.max(1, Math.ceil(text.length / 4));
+}
+function utcDayStart(now = new Date()) {
+    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+/** Reserve daily quota under a per-user transaction lock before contacting an AI provider. */
+export async function reserveAIUsage(input) {
+    const limits = getDailyAIQuotaLimits();
+    const inputTokens = Math.max(1, Math.ceil(input.inputTokens));
+    const embeddingItems = Math.max(0, Math.floor(input.embeddingItems ?? 0));
+    if (embeddingItems > limits.embeddingItems) {
+        throw new AIQuotaError("Daily embedding item quota exceeded");
+    }
+    const outputLimit = Math.min(limits.outputTokensPerRequest, Math.max(1, Math.floor(input.maxOutputTokens ?? limits.outputTokensPerRequest)));
+    const dayStart = utcDayStart();
+    return prisma.$transaction(async (tx) => {
+        await tx.$queryRaw `SELECT pg_advisory_xact_lock(hashtext(${input.userId}))`;
+        const usage = await tx.usageRecord.aggregate({
+            where: { userId: input.userId, createdAt: { gte: dayStart } },
+            _count: { _all: true },
+            _sum: { inputTokens: true, outputTokens: true, embeddingItems: true },
+        });
+        const requestCount = usage._count._all;
+        if (requestCount >= limits.requests) {
+            throw new AIQuotaError("Daily AI request quota exceeded");
+        }
+        const tokensUsed = (usage._sum.inputTokens ?? 0) + (usage._sum.outputTokens ?? 0);
+        const embeddingItemsUsed = usage._sum.embeddingItems ?? 0;
+        if (embeddingItemsUsed + embeddingItems > limits.embeddingItems) {
+            throw new AIQuotaError("Daily embedding item quota exceeded");
+        }
+        const availableOutput = limits.tokens - tokensUsed - inputTokens;
+        if (availableOutput < 1) {
+            throw new AIQuotaError("Daily AI token quota exceeded");
+        }
+        const reservedOutputTokens = Math.min(outputLimit, availableOutput);
+        const reservation = await tx.usageRecord.create({
+            data: {
+                userId: input.userId,
+                provider: input.provider,
+                model: input.model,
+                task: input.task.slice(0, 100),
+                inputTokens,
+                outputTokens: reservedOutputTokens,
+                embeddingItems,
+                status: "RUNNING",
+            },
+            select: { id: true },
+        });
+        return {
+            id: reservation.id,
+            userId: input.userId,
+            provider: input.provider,
+            model: input.model,
+            task: input.task,
+            inputTokens,
+            reservedOutputTokens,
+        };
+    });
+}
+export async function finishAIUsage(reservation, input) {
+    const inputTokens = Math.max(0, Math.floor(input.inputTokens));
+    const outputTokens = Math.max(0, Math.floor(input.outputTokens));
+    await prisma.$transaction([
+        prisma.usageRecord.update({
+            where: { id: reservation.id },
+            data: {
+                provider: input.provider,
+                model: input.model,
+                inputTokens,
+                outputTokens,
+                status: input.status,
+                latencyMs: Math.max(0, Math.floor(input.latencyMs)),
+            },
+        }),
+        prisma.providerHealth.create({
+            data: {
+                provider: input.provider,
+                status: input.status === "SUCCEEDED" ? "healthy" : "unhealthy",
+                latencyMs: Math.max(0, Math.floor(input.latencyMs)),
+                error: input.error?.slice(0, 500) ?? null,
+            },
+        }),
+    ]);
+}
+export async function readDailyUsage(userId) {
+    const limits = getDailyAIQuotaLimits();
+    const usage = await prisma.usageRecord.aggregate({
+        where: { userId, createdAt: { gte: utcDayStart() } },
+        _count: { _all: true },
+        _sum: { inputTokens: true, outputTokens: true, embeddingItems: true },
+    });
+    return {
+        requestsUsed: usage._count._all,
+        tokensUsed: (usage._sum.inputTokens ?? 0) + (usage._sum.outputTokens ?? 0),
+        limits: {
+            requests: limits.requests,
+            tokens: limits.tokens,
+            embeddingItems: limits.embeddingItems,
+        },
+        embeddingItemsUsed: usage._sum.embeddingItems ?? 0,
+    };
+}

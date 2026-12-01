@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type AnchorHTMLAttributes,
+  type FormEvent,
+  type MouseEvent,
+} from "react";
 import { createRoot } from "react-dom/client";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -23,6 +31,33 @@ function BrandWordmark() {
       <img src="/CodeviaAI.png" alt="Codevia AI" />
     </span>
   );
+}
+
+function AppLink({
+  href,
+  onClick,
+  ...props
+}: AnchorHTMLAttributes<HTMLAnchorElement>) {
+  function navigate(event: MouseEvent<HTMLAnchorElement>) {
+    onClick?.(event);
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      props.target === "_blank"
+    ) {
+      return;
+    }
+    if (!href?.startsWith("/") || href.startsWith("//")) return;
+    event.preventDefault();
+    window.history.pushState({}, "", href);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }
+
+  return <a href={href} onClick={navigate} {...props} />;
 }
 
 /**
@@ -159,6 +194,118 @@ function AssistantMarkdown({ content }: { content: string }) {
   );
 }
 
+function SupportedLanguagesPage() {
+  const languages = [
+    { name: "Java", extensions: ".java", detail: "Maven and Gradle dependency analysis" },
+    { name: "JavaScript", extensions: ".js, .jsx, .mjs, .cjs", detail: "Node.js and browser project intelligence" },
+    { name: "TypeScript", extensions: ".ts, .tsx, .mts, .cts", detail: "Symbols, interfaces, types and dependencies" },
+    { name: "Python", extensions: ".py", detail: "Requirements, pyproject, Pipfile and test commands" },
+    { name: "C#", extensions: ".cs, .csproj", detail: "PackageReference and .NET project analysis" },
+    { name: "PHP", extensions: ".php", detail: "Composer dependencies and PHP symbols" },
+    { name: "SQL", extensions: ".sql", detail: "Table, view and database structure detection" },
+    { name: "HTML", extensions: ".html, .htm", detail: "Markup and project structure analysis" },
+    { name: "CSS", extensions: ".css, .scss, .sass, .less", detail: "Style file detection and project analysis" },
+  ];
+
+  const frameworks = [
+    "React",
+    "Next.js",
+    "Vue",
+    "Angular",
+    "Svelte",
+    "Node.js",
+    "Express",
+    "NestJS",
+    "Spring Boot",
+    "Django",
+    "FastAPI",
+    "Flask",
+    "Laravel",
+    "Symfony",
+    "ASP.NET Core",
+  ];
+
+  return (
+    <main className="landing min-h-screen">
+      <header className="landing-nav sticky top-0 z-30 mx-auto flex max-w-7xl items-center justify-between border-b border-slate-800/80 bg-slate-950/95 px-6 py-5 backdrop-blur">
+        <AppLink href="/" className="inline-flex items-center" aria-label="Codevia AI home">
+          <BrandWordmark />
+        </AppLink>
+        <nav className="flex items-center gap-3" aria-label="Supported technologies navigation">
+          <AppLink href="/guide" className="hidden px-2 py-2 text-sm text-slate-300 hover:text-white sm:inline">
+            User guide
+          </AppLink>
+          <AppLink
+            href="/"
+            className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-indigo-400 hover:text-white"
+          >
+            Back to home
+          </AppLink>
+        </nav>
+      </header>
+
+      <section className="mx-auto max-w-6xl px-6 pb-20 pt-12">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-300">
+          Supported technologies
+        </p>
+        <h1 className="mt-3 max-w-3xl text-4xl font-bold tracking-tight text-white sm:text-5xl">
+          One AI platform across your development stack.
+        </h1>
+        <p className="mt-5 max-w-3xl leading-7 text-slate-300">
+          Codevia AI detects languages, analyzes project structure, extracts
+          symbols, finds dependencies and provides shared build/test intelligence
+          through language adapters.
+        </p>
+
+        <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {languages.map((language) => (
+            <article key={language.name} className="glass rounded-2xl p-6">
+              <div className="flex items-start justify-between gap-3">
+                <h2 className="text-lg font-semibold text-white">{language.name}</h2>
+                <span className="rounded-md border border-indigo-400/20 bg-indigo-400/10 px-2 py-1 font-mono text-xs text-indigo-200">
+                  {language.extensions}
+                </span>
+              </div>
+              <p className="mt-3 text-sm leading-6 text-slate-400">{language.detail}</p>
+            </article>
+          ))}
+        </div>
+
+        <div className="glass mt-10 rounded-2xl p-6 sm:p-8">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">
+            Framework and runtime detection
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            {frameworks.map((framework) => (
+              <span
+                key={framework}
+                className="rounded-full border border-slate-700 bg-slate-950/50 px-3 py-1.5 text-sm text-slate-300"
+              >
+                {framework}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <AppLink
+            href="/guest-chat"
+            className="inline-flex justify-center rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white transition hover:bg-indigo-500"
+          >
+            Try guest chat
+          </AppLink>
+          <AppLink
+            href="/guide"
+            className="inline-flex justify-center rounded-xl border border-slate-700 px-5 py-3 font-medium text-slate-200 transition hover:border-slate-500 hover:text-white"
+          >
+            Read the user guide
+          </AppLink>
+        </div>
+      </section>
+    </main>
+  );
+}
+
 // Public instructions remain available even when no user session exists.
 function UserGuide() {
   const steps = [
@@ -191,19 +338,19 @@ function UserGuide() {
   return (
     <main className="landing min-h-screen">
       <header className="landing-nav sticky top-0 z-30 mx-auto flex max-w-7xl items-center justify-between border-b border-slate-800/80 bg-slate-950/95 px-6 py-5 backdrop-blur">
-        <a
+        <AppLink
           href="/"
           className="inline-flex items-center"
           aria-label="Codevia AI home"
         >
           <BrandWordmark />
-        </a>
-        <a
+        </AppLink>
+        <AppLink
           href="/"
           className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-indigo-400 hover:text-white"
         >
           Back to home
-        </a>
+        </AppLink>
       </header>
 
       <section className="mx-auto max-w-4xl px-6 pb-20 pt-12">
@@ -247,12 +394,12 @@ function UserGuide() {
           </p>
         </div>
 
-        <a
+        <AppLink
           href="/"
           className="mt-8 inline-flex rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white transition hover:bg-indigo-500"
         >
           Go to Codevia AI
-        </a>
+        </AppLink>
       </section>
     </main>
   );
@@ -265,10 +412,16 @@ function GuestChatPage() {
   const [guestInput, setGuestInput] = useState("");
   const [guestBusy, setGuestBusy] = useState(false);
   const [guestError, setGuestError] = useState<string | null>(null);
+  const guestBusyRef = useRef(false);
+  const guestEndRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    guestEndRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [guestMessages, guestBusy]);
 
   async function sendGuestMessage() {
     const question = guestInput.trim();
-    if (!question || guestBusy) return;
+    if (!question || guestBusyRef.current) return;
+    guestBusyRef.current = true;
     const nextMessages = [
       ...guestMessages.slice(-5),
       { role: "user" as const, content: question },
@@ -290,6 +443,7 @@ function GuestChatPage() {
           : "Could not get a response. Please try again.",
       );
     } finally {
+      guestBusyRef.current = false;
       setGuestBusy(false);
     }
   }
@@ -297,19 +451,19 @@ function GuestChatPage() {
   return (
     <main className="landing min-h-screen">
       <header className="landing-nav sticky top-0 z-30 mx-auto flex max-w-7xl items-center justify-between border-b border-slate-800/80 bg-slate-950/95 px-6 py-5 backdrop-blur">
-        <a
+        <AppLink
           href="/"
           className="inline-flex items-center"
           aria-label="Codevia AI home"
         >
           <BrandWordmark />
-        </a>
-        <a
+        </AppLink>
+        <AppLink
           href="/"
           className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-indigo-400 hover:text-white"
         >
           Back to home
-        </a>
+        </AppLink>
       </header>
 
       <section className="mx-auto w-full max-w-6xl px-6 pb-12 pt-8">
@@ -367,6 +521,7 @@ function GuestChatPage() {
                 {guestError}
               </p>
             )}
+            <div ref={guestEndRef} />
           </div>
           <div className="mt-4 flex gap-2">
             <input
@@ -395,6 +550,7 @@ function GuestChatPage() {
           {guestMessages.length > 0 && (
             <button
               type="button"
+              disabled={guestBusy}
               onClick={() => {
                 setGuestMessages([]);
                 setGuestError(null);
@@ -458,26 +614,32 @@ function Login() {
   return (
     <main className="landing min-h-screen overflow-hidden">
       <header className="landing-nav sticky top-0 z-30 mx-auto flex max-w-7xl items-center justify-between border-b border-slate-800/80 bg-slate-950/95 px-6 py-5 backdrop-blur">
-        <a
+        <AppLink
           href="/"
           className="inline-flex items-center"
           aria-label="Codevia AI home"
         >
           <BrandWordmark />
-        </a>
+        </AppLink>
         <nav className="flex items-center gap-3" aria-label="Public navigation">
-          <a
+          <AppLink
+            href="/languages"
+            className="px-2 py-2 text-sm font-medium text-slate-300 transition hover:text-white"
+          >
+            Languages
+          </AppLink>
+          <AppLink
             href="/guest-chat"
             className="px-2 py-2 text-sm font-medium text-indigo-300 transition hover:text-indigo-200"
           >
             Try guest chat
-          </a>
-          <a
+          </AppLink>
+          <AppLink
             href="/guide"
             className="px-2 py-2 text-sm font-medium text-slate-300 transition hover:text-white"
           >
             User guide
-          </a>
+          </AppLink>
           <button
             onClick={startGitHubLogin}
             disabled={signingIn}
@@ -551,12 +713,12 @@ function Login() {
             Ask a coding question without creating an account. Guest
             conversations are private to this page and are never saved.
           </p>
-          <a
+          <AppLink
             href="/guest-chat"
             className="mt-6 inline-flex rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white transition hover:bg-indigo-500"
           >
             Open guest chat <span className="ml-2" aria-hidden="true">→</span>
-          </a>
+          </AppLink>
         </div>
       </section>
 
@@ -657,18 +819,18 @@ function Login() {
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-6 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
           <span>
             Codevia AI · Your projects stay yours.{" "}
-            <a
+            <AppLink
               href="/guide"
               className="ml-2 text-indigo-300 hover:text-indigo-200"
             >
               User guide
-            </a>
-            <a
+            </AppLink>
+            <AppLink
               href="/guest-chat"
               className="ml-2 text-indigo-300 hover:text-indigo-200"
             >
               Guest chat
-            </a>
+            </AppLink>
           </span>
           <span>
             © {new Date().getFullYear()} Aung Ko Lin. All rights reserved.
@@ -769,6 +931,38 @@ function App({ user }: { user: User }) {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
+  const chatBusyRef = useRef(false);
+  const [workflowTemplates, setWorkflowTemplates] = useState<
+    Array<{ id: string; name: string; description: string }>
+  >([]);
+  const [workflowMenuOpen, setWorkflowMenuOpen] = useState(false);
+  const [workflowLoading, setWorkflowLoading] = useState(false);
+  const [workflowRunning, setWorkflowRunning] = useState(false);
+  const [pendingWorkflowApproval, setPendingWorkflowApproval] = useState<{
+    runId: string;
+    name: string;
+  } | null>(null);
+  const chatMessagesRef = useRef<ChatMessage[]>([]);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const selectionRequestRef = useRef(0);
+  useEffect(() => {
+    chatMessagesRef.current = chatMessages;
+  }, [chatMessages]);
+  useEffect(() => {
+    if (selected?.id) {
+      try {
+        localStorage.setItem(
+          `codevia.chat.${selected.id}`,
+          JSON.stringify(chatMessages.slice(-50)),
+        );
+      } catch {
+        // Chat remains usable when browser storage is unavailable.
+      }
+    }
+  }, [selected?.id, chatMessages]);
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [chatMessages, chatBusy]);
   const [knowledgeBaseOpen, setKnowledgeBaseOpen] = useState(false);
   // Keep the last failed chat question so the Retry button can replay it.
   const [lastFailedChatQuestion, setLastFailedChatQuestion] = useState<
@@ -833,9 +1027,19 @@ function App({ user }: { user: User }) {
   async function load() {
     const projectResponse = await api.projects();
     setProjects(projectResponse.projects);
-    if (!selected && projectResponse.projects[0]) {
+    if (!selected && !selectionRequestRef.current && projectResponse.projects[0]) {
       const first = await api.project(projectResponse.projects[0].id);
-      setSelected(first.project);
+      if (!selectionRequestRef.current) {
+        setSelected(first.project);
+        try {
+          const saved = localStorage.getItem(`codevia.chat.${first.project.id}`);
+          setChatMessages(saved ? JSON.parse(saved) : []);
+          chatMessagesRef.current = saved ? JSON.parse(saved) : [];
+        } catch {
+          setChatMessages([]);
+          chatMessagesRef.current = [];
+        }
+      }
     }
   }
 
@@ -859,10 +1063,12 @@ function App({ user }: { user: User }) {
         stack: "TypeScript + React + PostgreSQL",
       });
       setProjects((current) => [response.project, ...current]);
+      selectionRequestRef.current += 1;
       setSelected(response.project);
       setRenamingProject(false);
       setPrompt("");
       setChatMessages([]);
+      chatMessagesRef.current = [];
       resetGeneration();
       showModal(
         "success",
@@ -1014,12 +1220,25 @@ function App({ user }: { user: User }) {
 
   // Load a project and reset project-specific operation state.
   async function selectProject(projectId: string) {
+    const requestId = ++selectionRequestRef.current;
     try {
       const response = await api.project(projectId);
+      if (requestId !== selectionRequestRef.current) return;
       setSelected(response.project);
       setRenamingProject(false);
       setPrompt("");
-      setChatMessages([]);
+      setWorkflowMenuOpen(false);
+      setPendingWorkflowApproval(null);
+      let saved: ChatMessage[] = [];
+      try {
+        const raw = localStorage.getItem(`codevia.chat.${projectId}`);
+        saved = raw ? (JSON.parse(raw) as ChatMessage[]) : [];
+        if (!Array.isArray(saved)) saved = [];
+      } catch {
+        saved = [];
+      }
+      setChatMessages(saved);
+      chatMessagesRef.current = saved;
       resetGeneration();
     } catch (cause) {
       const message =
@@ -1029,19 +1248,87 @@ function App({ user }: { user: User }) {
     }
   }
 
+  async function loadWorkflowTemplates() {
+    if (!selected) return;
+    setWorkflowLoading(true);
+    try {
+      const response = await api.workflowTemplates();
+      const templates = response.workflows.flatMap((workflow) =>
+        typeof workflow.id === "string" &&
+        typeof workflow.name === "string" &&
+        typeof workflow.description === "string"
+          ? [{ id: workflow.id, name: workflow.name, description: workflow.description }]
+          : [],
+      );
+      setWorkflowTemplates(templates);
+      setWorkflowMenuOpen(true);
+    } catch (cause) {
+      const message =
+        cause instanceof Error ? cause.message : "Could not load workflow templates";
+      showModal("error", "Could not load workflows", message);
+    } finally {
+      setWorkflowLoading(false);
+    }
+  }
+
+  async function runProjectWorkflow(input: {
+    templateId?: string;
+    runId?: string;
+    approved?: boolean;
+    name: string;
+  }) {
+    if (!selected || workflowRunning || chatBusyRef.current) return;
+    setWorkflowRunning(true);
+    setWorkflowMenuOpen(false);
+    try {
+      const result = await api.runWorkflow({
+        templateId: input.templateId,
+        runId: input.runId,
+        approved: input.approved,
+        projectId: selected.id,
+      });
+      const summary = [
+        `Workflow: ${input.name} — ${result.status}`,
+        ...result.state.steps.map((step) =>
+          `${step.stepId}: ${step.status}${step.error ? ` — ${step.error}` : ""}${step.output ? `\n${step.output.slice(0, 2000)}` : ""}`,
+        ),
+      ].join("\n\n");
+      setChatMessages((current) => [
+        ...current,
+        { role: "assistant", content: summary },
+      ]);
+      if (result.status === "awaiting-approval") {
+        setPendingWorkflowApproval({ runId: result.runId, name: input.name });
+      } else {
+        setPendingWorkflowApproval(null);
+      }
+    } catch (cause) {
+      const message =
+        cause instanceof Error ? cause.message : "Workflow execution failed";
+      setChatMessages((current) => [
+        ...current,
+        { role: "assistant", content: `Workflow failed: ${message}` },
+      ]);
+    } finally {
+      setWorkflowRunning(false);
+    }
+  }
+
   // Every AI process runs from chat: plain questions are answered, and
   // requests like "generate...", "modify...", or "review..."
   // trigger the matching Codevia workflow and report each step in the chat.
   async function sendChatMessage() {
     const question = chatInput.trim();
-    if (!selected || !question || chatBusy) return;
+    if (!selected || !question || chatBusyRef.current) return;
+    chatBusyRef.current = true;
 
     const intent = detectChatIntent(question);
     const nextMessages: ChatMessage[] = [
-      ...chatMessages.slice(-11),
+      ...chatMessagesRef.current.slice(-11),
       { role: "user", content: question },
     ];
     setChatMessages(nextMessages);
+    chatMessagesRef.current = nextMessages;
     setChatInput("");
     setChatBusy(true);
     setLastFailedChatQuestion(null);
@@ -1195,6 +1482,7 @@ function App({ user }: { user: User }) {
         },
       ]);
     } finally {
+      chatBusyRef.current = false;
       setChatBusy(false);
     }
   }
@@ -1227,19 +1515,19 @@ function App({ user }: { user: User }) {
         <BrandWordmark />
         <div className="flex gap-4 items-center text-sm">
           {(user as User).role === "ADMIN" && (
-            <a
+            <AppLink
               href="/admin"
               className="text-indigo-300 transition hover:text-white"
             >
               Admin
-            </a>
+            </AppLink>
           )}
-          <a
+          <AppLink
             href="/guide"
             className="text-slate-300 transition hover:text-white"
           >
             User guide
-          </a>
+          </AppLink>
           <span className="text-slate-400">
             {user.githubUsername || user.email}
           </span>
@@ -1263,9 +1551,9 @@ function App({ user }: { user: User }) {
         </div>
       )}
 
-      <div className="flex-1 grid grid-cols-[260px_1fr] min-h-0">
+      <div className="flex-1 grid grid-cols-1 md:grid-cols-[260px_1fr] min-h-0">
         {/* ChatGPT-style chat history: every project is one saved conversation. */}
-        <aside className="border-r border-slate-800 bg-slate-950/60 flex min-h-0 flex-col">
+        <aside className="max-h-64 md:max-h-none border-b md:border-b-0 md:border-r border-slate-800 bg-slate-950/60 flex min-h-0 flex-col">
           <div className="p-3">
             <button
               onClick={create}
@@ -1420,20 +1708,101 @@ function App({ user }: { user: User }) {
           <div className="border-b border-slate-800 p-4">
             <div className="flex items-center justify-between gap-3">
               <div className="font-semibold">AI Assistant</div>
-              <button
-                type="button"
-                onClick={() => setKnowledgeBaseOpen(true)}
-                disabled={!selected}
-                className="rounded-lg border border-indigo-500/40 px-2.5 py-1.5 text-xs font-medium text-indigo-200 hover:border-indigo-400 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Knowledge Base
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!selected || chatBusyRef.current) return;
+                    setChatMessages([]);
+                    chatMessagesRef.current = [];
+                    localStorage.removeItem(`codevia.chat.${selected.id}`);
+                    setLastFailedChatQuestion(null);
+                  }}
+                  disabled={!selected || chatBusy}
+                  className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Clear chat
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void loadWorkflowTemplates()}
+                  disabled={!selected || workflowLoading || workflowRunning}
+                  className="rounded-lg border border-emerald-500/40 px-2.5 py-1.5 text-xs font-medium text-emerald-200 hover:border-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {workflowLoading ? "Loading..." : "Run workflow"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setKnowledgeBaseOpen(true)}
+                  disabled={!selected}
+                  className="rounded-lg border border-indigo-500/40 px-2.5 py-1.5 text-xs font-medium text-indigo-200 hover:border-indigo-400 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Knowledge Base
+                </button>
+              </div>
             </div>
             <p className="mt-1 text-xs text-slate-500">
               {selected
                 ? `${selected.name} · Ask questions, or say “generate a todo app”, “modify the header”, or “review my code” to run the matching workflow.`
                 : "Chat mode only: select or create a chat to begin."}
             </p>
+            {workflowMenuOpen && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {workflowTemplates.map((workflow) => (
+                  <button
+                    key={workflow.id}
+                    type="button"
+                    disabled={workflowRunning || chatBusy}
+                    title={workflow.description}
+                    onClick={() =>
+                      void runProjectWorkflow({
+                        templateId: workflow.id,
+                        name: workflow.name,
+                      })
+                    }
+                    className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-left text-xs text-emerald-100 hover:border-emerald-400 disabled:opacity-50"
+                  >
+                    <span className="block font-medium">{workflow.name}</span>
+                    <span className="mt-1 block max-w-xs text-[10px] text-slate-400">
+                      {workflow.description}
+                    </span>
+                  </button>
+                ))}
+                {!workflowTemplates.length && (
+                  <p className="text-xs text-slate-500">
+                    No workflow templates are available.
+                  </p>
+                )}
+              </div>
+            )}
+            {pendingWorkflowApproval && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-100">
+                <span>
+                  {pendingWorkflowApproval.name} is waiting at an approval step.
+                </span>
+                <button
+                  type="button"
+                  disabled={workflowRunning || chatBusy}
+                  onClick={() =>
+                    void runProjectWorkflow({
+                      runId: pendingWorkflowApproval.runId,
+                      approved: true,
+                      name: pendingWorkflowApproval.name,
+                    })
+                  }
+                  className="rounded-md bg-amber-500/20 px-2 py-1 font-medium hover:bg-amber-500/30 disabled:opacity-50"
+                >
+                  Approve and continue
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingWorkflowApproval(null)}
+                  className="rounded-md px-2 py-1 text-slate-400 hover:text-white"
+                >
+                  Leave paused
+                </button>
+              </div>
+            )}
             {isBusy && (
               <p className="mt-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
                 {activeOperation === "review"
@@ -1503,6 +1872,7 @@ function App({ user }: { user: User }) {
                 ) : null}
               </div>
             ))}
+            <div ref={chatEndRef} />
             {chatBusy && (
               <p className="text-xs text-amber-300">
                 Thinking about your question...
@@ -1581,6 +1951,7 @@ function App({ user }: { user: User }) {
           key={selected.id}
           projectId={selected.id}
           provider={selectedAIProvider}
+          canManage={user.role === "ADMIN"}
           onClose={() => setKnowledgeBaseOpen(false)}
         />
       )}
@@ -1678,8 +2049,43 @@ function AdminPage() {
   const [actingUserId, setActingUserId] = useState<string>("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
-  const [adminTab, setAdminTab] = useState<"users" | "rag">("users");
+  const [adminTab, setAdminTab] = useState<
+    "users" | "rag" | "models" | "monitoring" | "skills" | "mcp" | "agents" | "workflows"
+  >("users");
   const [search, setSearch] = useState("");
+  const [adminMonitoring, setAdminMonitoring] = useState<Record<string, unknown> | null>(null);
+  const [adminSkills, setAdminSkills] = useState<Array<Record<string, unknown>>>([]);
+  const [mcpServers, setMcpServers] = useState<Array<Record<string, unknown>>>([]);
+  const [mcpTools, setMcpTools] = useState<Array<Record<string, unknown>>>([]);
+  const [mcpExecutions, setMcpExecutions] = useState<Array<Record<string, unknown>>>([]);
+  const [mcpServerDraft, setMcpServerDraft] = useState({ name: "", endpoint: "", description: "" });
+  const [mcpToolPolicies, setMcpToolPolicies] = useState<Record<string, {
+    action: string;
+    enabled: boolean;
+    userAllowed: boolean;
+    userApproved: boolean;
+    adminAllowed: boolean;
+    adminApproved: boolean;
+  }>>({});
+  const [agentRoles, setAgentRoles] = useState<string[]>([]);
+  const [agentRuns, setAgentRuns] = useState<Array<Record<string, unknown>>>([]);
+  const [workflowTemplates, setWorkflowTemplates] = useState<Array<Record<string, unknown>>>([]);
+  const [workflowRuns, setWorkflowRuns] = useState<Array<Record<string, unknown>>>([]);
+  const [allowedModels, setAllowedModels] = useState<Array<{ id: string; name?: string; approved?: boolean }>>([]);
+  const [newModelId, setNewModelId] = useState("");
+  const [modelFreeConfirmed, setModelFreeConfirmed] = useState(false);
+  const [skillDraft, setSkillDraft] = useState({
+    id: "",
+    name: "",
+    description: "",
+    category: "universal",
+    instructions: "",
+    permissions: "",
+    inputSchema: '{"type":"object","properties":{}}',
+    outputSchema: '{"type":"object","properties":{}}',
+  });
+  const [savingSkill, setSavingSkill] = useState(false);
+  const [savingMcp, setSavingMcp] = useState(false);
 
   async function load() {
     try {
@@ -1695,9 +2101,105 @@ function AdminPage() {
     }
   }
 
+  function setMcpServerData(servers: Array<Record<string, unknown>>) {
+    setMcpServers(servers);
+    const tools = servers.flatMap((server): Array<Record<string, unknown>> =>
+      Array.isArray(server.tools)
+        ? (server.tools as Array<Record<string, unknown>>).map((tool) => ({
+            ...tool,
+            serverId: server.id,
+            serverName: server.name,
+            serverEnabled: server.enabled,
+          }))
+        : [],
+    );
+    setMcpTools(tools);
+    setMcpToolPolicies(Object.fromEntries(tools.map((tool) => {
+      const permissions = Array.isArray(tool.permissions)
+        ? tool.permissions as Array<Record<string, unknown>>
+        : [];
+      const userPermission = permissions.find((item) => item.role === "USER");
+      const adminPermission = permissions.find((item) => item.role === "ADMIN");
+      return [String(tool.id), {
+        action: String(tool.action ?? "unclassified"),
+        enabled: tool.enabled === true,
+        userAllowed: userPermission?.allowed === true,
+        userApproved: userPermission?.approved === true,
+        adminAllowed: adminPermission?.allowed === true,
+        adminApproved: adminPermission?.approved === true,
+      }];
+    })));
+  }
+
+  async function reloadMcp() {
+    const [servers, executions] = await Promise.all([
+      api.adminMcpServers(),
+      api.mcpExecutions(),
+    ]);
+    setMcpServerData(servers.servers);
+    setMcpExecutions(executions.executions);
+  }
+
   useEffect(() => {
     load();
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadAdminControls() {
+      try {
+        if (adminTab === "monitoring") {
+          const response = await api.adminMonitoring();
+          if (!cancelled) setAdminMonitoring(response.monitoring);
+        } else if (adminTab === "models") {
+          const response = await api.adminAllowedModels();
+          if (!cancelled) setAllowedModels(response.models);
+        } else if (adminTab === "skills") {
+          const response = await api.adminSkills();
+          if (!cancelled) setAdminSkills(response.skills);
+        } else if (adminTab === "mcp") {
+          const [servers, executions] = await Promise.all([api.adminMcpServers(), api.mcpExecutions()]);
+          if (!cancelled) {
+            setMcpServerData(servers.servers);
+            setMcpExecutions(executions.executions);
+          }
+        } else if (adminTab === "agents") {
+          const [roles, runs] = await Promise.all([
+            api.agentRoles(),
+            api.agentRuns(),
+          ]);
+          if (!cancelled) {
+            setAgentRoles(roles.roles);
+            setAgentRuns(runs.runs);
+          }
+        } else if (adminTab === "workflows") {
+          const templates = await api.workflowTemplates();
+          if (!cancelled) setWorkflowTemplates(templates.workflows);
+          try {
+            const runs = await api.workflowRuns();
+            if (!cancelled) setWorkflowRuns(runs.runs);
+          } catch (cause) {
+            if (!cancelled) {
+              setWorkflowRuns([]);
+              setErrorText(
+                cause instanceof Error
+                  ? `Templates are available, but workflow history could not be loaded: ${cause.message}`
+                  : "Templates are available, but workflow history could not be loaded.",
+              );
+            }
+          }
+        }
+      } catch (cause) {
+        if (!cancelled) {
+          setErrorText(cause instanceof Error ? cause.message : "Could not load admin controls");
+        }
+      }
+    }
+    void loadAdminControls();
+    return () => {
+      cancelled = true;
+    };
+  }, [adminTab]);
 
   async function update(
     id: string,
@@ -1730,6 +2232,144 @@ function AdminPage() {
     }
   }
 
+  async function registerModel(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const id = newModelId.trim();
+    if (!id || !modelFreeConfirmed) return;
+    setBusyId("model");
+    try {
+      await api.adminApproveModel({
+        id,
+        provider: "OpenRouter",
+        promptPricePerMillion: 0,
+        completionPricePerMillion: 0,
+        verifiedFree: true,
+      });
+      const response = await api.adminAllowedModels();
+      setAllowedModels(response.models);
+      setNewModelId("");
+      setModelFreeConfirmed(false);
+      setErrorText(null);
+    } catch (cause) {
+      setErrorText(cause instanceof Error ? cause.message : "Could not register model");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function registerSkill(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSavingSkill(true);
+    try {
+      const inputSchema = JSON.parse(skillDraft.inputSchema);
+      const outputSchema = JSON.parse(skillDraft.outputSchema);
+      const permissions = skillDraft.permissions
+        .split(",")
+        .map((permission) => permission.trim())
+        .filter(Boolean);
+      const response = await api.adminRegisterSkill({
+        id: skillDraft.id.trim(),
+        name: skillDraft.name.trim(),
+        description: skillDraft.description.trim(),
+        category: skillDraft.category,
+        instructions: skillDraft.instructions.trim(),
+        inputSchema,
+        outputSchema,
+        permissions,
+        version: 1,
+        enabled: true,
+      });
+      setAdminSkills((current) => [
+        ...current.filter((skill) => skill.id !== response.skill.id),
+        response.skill,
+      ]);
+      setSkillDraft({
+        id: "",
+        name: "",
+        description: "",
+        category: "universal",
+        instructions: "",
+        permissions: "",
+        inputSchema: '{"type":"object","properties":{}}',
+        outputSchema: '{"type":"object","properties":{}}',
+      });
+      setErrorText(null);
+    } catch (cause) {
+      setErrorText(
+        cause instanceof Error ? cause.message : "Could not register skill",
+      );
+    } finally {
+      setSavingSkill(false);
+    }
+  }
+
+  async function registerMcpServer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSavingMcp(true);
+    try {
+      await api.adminCreateMcpServer({
+        name: mcpServerDraft.name.trim(),
+        endpoint: mcpServerDraft.endpoint.trim(),
+        description: mcpServerDraft.description.trim(),
+      });
+      setMcpServerDraft({ name: "", endpoint: "", description: "" });
+      await reloadMcp();
+      setErrorText(null);
+    } catch (cause) {
+      setErrorText(cause instanceof Error ? cause.message : "Could not register MCP server");
+    } finally {
+      setSavingMcp(false);
+    }
+  }
+
+  async function syncMcpServer(id: string) {
+    setBusyId(`mcp-sync-${id}`);
+    try {
+      await api.adminSyncMcpServer(id);
+      await reloadMcp();
+      setErrorText(null);
+    } catch (cause) {
+      setErrorText(cause instanceof Error ? cause.message : "Could not sync MCP tools");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function setMcpServerEnabled(id: string, enabled: boolean) {
+    setBusyId(`mcp-server-${id}`);
+    try {
+      await api.adminSetMcpServerEnabled(id, enabled);
+      await reloadMcp();
+      setErrorText(null);
+    } catch (cause) {
+      setErrorText(cause instanceof Error ? cause.message : "Could not update MCP server");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function saveMcpToolPolicy(toolId: string) {
+    const policy = mcpToolPolicies[toolId];
+    if (!policy || !["read", "write", "destructive"].includes(policy.action)) return;
+    setBusyId(`mcp-tool-${toolId}`);
+    try {
+      await api.adminUpdateMcpToolPolicy(toolId, {
+        action: policy.action as "read" | "write" | "destructive",
+        enabled: policy.enabled,
+        permissions: [
+          { role: "USER", allowed: policy.userAllowed, approved: policy.userApproved },
+          { role: "ADMIN", allowed: policy.adminAllowed, approved: policy.adminApproved },
+        ],
+      });
+      await reloadMcp();
+      setErrorText(null);
+    } catch (cause) {
+      setErrorText(cause instanceof Error ? cause.message : "Could not update MCP tool policy");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   const filtered = users.filter((item) => {
     const q = search.trim().toLowerCase();
     if (!q) return true;
@@ -1757,22 +2397,369 @@ function AdminPage() {
         </div>
       </header>
       <main className="max-w-6xl mx-auto px-6 py-6">
-        <div className="mb-4 flex gap-2">
-          <button
-            className={adminTab === "users" ? "rounded border border-slate-600 px-3 py-1.5 text-sm bg-slate-800" : "rounded border border-slate-700 px-3 py-1.5 text-sm hover:bg-slate-800"}
-            onClick={() => setAdminTab("users")}
-          >
-            Users
-          </button>
-          <button
-            className={adminTab === "rag" ? "rounded border border-slate-600 px-3 py-1.5 text-sm bg-slate-800" : "rounded border border-slate-700 px-3 py-1.5 text-sm hover:bg-slate-800"}
-            onClick={() => setAdminTab("rag")}
-          >
-            RAG Configuration
-          </button>
+        <div className="mb-4 flex flex-wrap gap-2">
+          {([
+            ["users", "Users"],
+            ["rag", "RAG"],
+            ["models", "Models"],
+            ["monitoring", "Monitoring"],
+            ["skills", "Skills"],
+            ["mcp", "MCP"],
+            ["agents", "Agents"],
+            ["workflows", "Workflows"],
+          ] as const).map(([tab, label]) => (
+            <button
+              key={tab}
+              className={adminTab === tab
+                ? "rounded border border-indigo-500/60 bg-indigo-950/40 px-3 py-1.5 text-sm"
+                : "rounded border border-slate-700 px-3 py-1.5 text-sm hover:bg-slate-800"}
+              onClick={() => setAdminTab(tab)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
         {adminTab === "rag" ? (
           <AdminRagPanel />
+        ) : adminTab === "models" ? (
+          <section className="space-y-4">
+            {errorText && <p role="alert" className="rounded border border-red-800 px-4 py-3 text-sm text-red-200">{errorText}</p>}
+            <div className="rounded border border-slate-800 p-4">
+              <h2 className="font-semibold">Approved OpenRouter models</h2>
+              <p className="mt-1 text-sm text-slate-400">
+                Add a model only after verifying its permanent free tier and zero input and output prices in OpenRouter. Approvals are saved in the database.
+              </p>
+            </div>
+            <form onSubmit={registerModel} className="space-y-3 rounded border border-slate-800 p-4">
+              <label className="block text-sm">
+                OpenRouter model ID
+                <input
+                  required
+                  value={newModelId}
+                  onChange={(event) => setNewModelId(event.target.value)}
+                  placeholder="provider/model-name:free"
+                  className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2 font-mono"
+                />
+              </label>
+              <label className="flex items-start gap-2 text-sm text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={modelFreeConfirmed}
+                  onChange={(event) => setModelFreeConfirmed(event.target.checked)}
+                  className="mt-1"
+                />
+                I verified this model is permanently free and both input and output prices are $0.
+              </label>
+              <button
+                type="submit"
+                disabled={!newModelId.trim() || !modelFreeConfirmed || busyId === "model"}
+                className="rounded bg-indigo-600 px-4 py-2 text-sm font-medium disabled:opacity-50"
+              >
+                {busyId === "model" ? "Saving..." : "Approve model"}
+              </button>
+            </form>
+            {allowedModels.map((model) => (
+              <article key={model.id} className="rounded border border-slate-800 bg-slate-900/40 p-4">
+                <div className="font-mono text-sm text-indigo-300">{model.id}</div>
+                {model.name && <div className="mt-1 text-xs text-slate-400">{model.name}</div>}
+              </article>
+            ))}
+            {!allowedModels.length && (
+              <p className="text-sm text-slate-400">No approved models are currently registered.</p>
+            )}
+          </section>
+        ) : adminTab === "monitoring" ? (
+          <section className="space-y-4">
+            {errorText && <p className="rounded border border-red-800 px-4 py-3 text-sm text-red-200">{errorText}</p>}
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-8">
+              {[
+                ["Status", adminMonitoring?.status ?? "Loading"],
+                ["Window", adminMonitoring?.window ?? "24h"],
+                ["AI requests", adminMonitoring?.aiRequests24h ?? "Unavailable"],
+                ["AI errors", adminMonitoring?.aiErrors24h ?? "Unavailable"],
+                ["Workflow runs", adminMonitoring?.workflowRuns ?? "Unavailable"],
+                ["Memories", adminMonitoring?.memories ?? "Unavailable"],
+                ["Tokens (24h)", adminMonitoring?.tokens24h ?? "Unavailable"],
+                ["Embedding items (24h)", adminMonitoring?.embeddingItems24h ?? "Unavailable"],
+              ].map(([label, value]) => (
+                <StatCard
+                  key={String(label)}
+                  label={String(label)}
+                  value={
+                    typeof value === "string" || typeof value === "number"
+                      ? value
+                      : String(value ?? "")
+                  }
+                />
+              ))}
+            </div>
+            {adminMonitoring?.status === "degraded" && (
+              <p className="rounded border border-amber-800 bg-amber-950/30 px-4 py-3 text-sm text-amber-200">
+                Some monitoring data is unavailable or AI errors were detected. Review the warnings and provider configuration.
+              </p>
+            )}
+            {Array.isArray(adminMonitoring?.warnings) &&
+              (adminMonitoring.warnings as string[]).map((warning) => (
+                <p key={warning} className="rounded border border-amber-800 bg-amber-950/30 px-4 py-3 text-sm text-amber-200">
+                  {warning}
+                </p>
+              ))}
+            {Array.isArray(adminMonitoring?.providerHealth) && (
+              <div className="rounded border border-slate-800 p-4">
+                <h2 className="mb-3 font-semibold">Latest provider health</h2>
+                {(adminMonitoring.providerHealth as Array<Record<string, unknown>>).map((provider) => (
+                  <div key={String(provider.provider)} className="flex justify-between gap-3 border-t border-slate-800 py-2 text-sm">
+                    <span>{String(provider.provider)}</span>
+                    <span className={provider.status === "healthy" ? "text-emerald-300" : "text-amber-300"}>
+                      {String(provider.status)}{typeof provider.latencyMs === "number" ? ` · ${provider.latencyMs} ms` : ""}
+                    </span>
+                  </div>
+                ))}
+                {!adminMonitoring.providerHealth.length && (
+                  <p className="text-sm text-slate-400">No provider requests have been recorded yet.</p>
+                )}
+              </div>
+            )}
+          </section>
+        ) : adminTab === "skills" ? (
+          <section className="space-y-3">
+            {errorText && <p role="alert" className="rounded border border-red-800 px-4 py-3 text-sm text-red-200">{errorText}</p>}
+            <form onSubmit={registerSkill} className="grid gap-3 rounded border border-slate-800 p-4 md:grid-cols-2">
+              <h2 className="font-semibold md:col-span-2">Register a skill</h2>
+              <label className="text-sm">ID
+                <input required value={skillDraft.id} onChange={(event) => setSkillDraft({ ...skillDraft, id: event.target.value })} placeholder="my-custom-skill" className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2" />
+              </label>
+              <label className="text-sm">Name
+                <input required value={skillDraft.name} onChange={(event) => setSkillDraft({ ...skillDraft, name: event.target.value })} className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2" />
+              </label>
+              <label className="text-sm">Category
+                <select value={skillDraft.category} onChange={(event) => setSkillDraft({ ...skillDraft, category: event.target.value })} className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2">
+                  <option value="universal">Universal</option>
+                  <option value="language">Language</option>
+                  <option value="framework">Framework</option>
+                </select>
+              </label>
+              <label className="text-sm">Description
+                <input required value={skillDraft.description} onChange={(event) => setSkillDraft({ ...skillDraft, description: event.target.value })} className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2" />
+              </label>
+              <label className="text-sm md:col-span-2">Instructions
+                <textarea required rows={3} value={skillDraft.instructions} onChange={(event) => setSkillDraft({ ...skillDraft, instructions: event.target.value })} className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2" />
+              </label>
+              <label className="text-sm">Permissions (comma-separated)
+                <input value={skillDraft.permissions} onChange={(event) => setSkillDraft({ ...skillDraft, permissions: event.target.value })} placeholder="project.read" className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2" />
+              </label>
+              <label className="text-sm">Input JSON Schema
+                <textarea rows={3} value={skillDraft.inputSchema} onChange={(event) => setSkillDraft({ ...skillDraft, inputSchema: event.target.value })} className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs" />
+              </label>
+              <label className="text-sm">Output JSON Schema
+                <textarea rows={3} value={skillDraft.outputSchema} onChange={(event) => setSkillDraft({ ...skillDraft, outputSchema: event.target.value })} className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs" />
+              </label>
+              <button type="submit" disabled={savingSkill} className="w-fit rounded bg-indigo-600 px-4 py-2 text-sm font-medium disabled:opacity-50">
+                {savingSkill ? "Saving..." : "Register skill"}
+              </button>
+            </form>
+            {adminSkills.map((skill) => (
+              <article key={String(skill.id)} className="rounded border border-slate-800 bg-slate-900/40 p-4">
+                <h2 className="font-medium">{String(skill.name)}</h2>
+                <p className="mt-1 text-xs text-slate-400">{String(skill.description ?? "")}</p>
+                <p className="mt-2 font-mono text-xs text-indigo-300">{String(skill.id)} · v{String(skill.version ?? 1)}</p>
+              </article>
+            ))}
+            {!adminSkills.length && <p className="text-sm text-slate-400">No published skills are registered.</p>}
+          </section>
+        ) : adminTab === "mcp" ? (
+          <section className="space-y-4">
+            {errorText && <p role="alert" className="rounded border border-red-800 px-4 py-3 text-sm text-red-200">{errorText}</p>}
+            <form onSubmit={registerMcpServer} className="grid gap-3 rounded border border-slate-800 p-4 md:grid-cols-2">
+              <h2 className="font-semibold md:col-span-2">Register streamable HTTP MCP server</h2>
+              <p className="text-xs text-slate-400 md:col-span-2">
+                Use a public HTTPS endpoint. Discovered tools stay disabled until an administrator classifies them and grants role permissions.
+              </p>
+              <input
+                required
+                value={mcpServerDraft.name}
+                onChange={(event) => setMcpServerDraft({ ...mcpServerDraft, name: event.target.value })}
+                placeholder="server-name"
+                maxLength={64}
+                className="rounded border border-slate-700 bg-slate-900 px-3 py-2 text-sm"
+              />
+              <input
+                required
+                type="url"
+                value={mcpServerDraft.endpoint}
+                onChange={(event) => setMcpServerDraft({ ...mcpServerDraft, endpoint: event.target.value })}
+                placeholder="https://mcp.example.com/api"
+                maxLength={2048}
+                className="rounded border border-slate-700 bg-slate-900 px-3 py-2 text-sm"
+              />
+              <input
+                value={mcpServerDraft.description}
+                onChange={(event) => setMcpServerDraft({ ...mcpServerDraft, description: event.target.value })}
+                placeholder="Description (optional)"
+                maxLength={500}
+                className="rounded border border-slate-700 bg-slate-900 px-3 py-2 text-sm md:col-span-2"
+              />
+              <button type="submit" disabled={savingMcp} className="w-fit rounded bg-indigo-600 px-4 py-2 text-sm disabled:opacity-50">
+                {savingMcp ? "Connecting..." : "Connect and discover tools"}
+              </button>
+            </form>
+
+            {mcpServers.map((server) => {
+              const serverTools = mcpTools.filter((tool) => tool.serverId === server.id);
+              return (
+                <article key={String(server.id)} className="space-y-3 rounded border border-slate-800 p-4">
+                  <header className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-semibold">{String(server.name)}</h2>
+                      <p className="text-xs text-slate-400">{String(server.endpoint ?? "")}</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <label className="flex items-center gap-2 text-xs">
+                        <input
+                          type="checkbox"
+                          checked={server.enabled === true}
+                          disabled={busyId === `mcp-server-${String(server.id)}`}
+                          onChange={(event) => void setMcpServerEnabled(String(server.id), event.target.checked)}
+                        />
+                        Server enabled
+                      </label>
+                      <button
+                        type="button"
+                        disabled={busyId === `mcp-sync-${String(server.id)}`}
+                        onClick={() => void syncMcpServer(String(server.id))}
+                        className="rounded border border-slate-700 px-3 py-1.5 text-xs disabled:opacity-50"
+                      >
+                        {busyId === `mcp-sync-${String(server.id)}` ? "Syncing..." : "Sync tools"}
+                      </button>
+                    </div>
+                  </header>
+                  {!serverTools.length && <p className="text-xs text-slate-500">No tools discovered.</p>}
+                  {serverTools.map((tool) => {
+                    const policy = mcpToolPolicies[String(tool.id)];
+                    if (!policy) return null;
+                    const setPolicy = (patch: Partial<typeof policy>) =>
+                      setMcpToolPolicies((current) => ({
+                        ...current,
+                        [String(tool.id)]: { ...policy, ...patch },
+                      }));
+                    return (
+                      <div key={String(tool.id)} className="grid gap-3 rounded border border-slate-800 bg-slate-900/40 p-3 md:grid-cols-2">
+                        <div className="md:col-span-2">
+                          <div className="font-mono text-sm">{String(tool.name)}</div>
+                          <p className="text-xs text-slate-400">{String(tool.description ?? "")}</p>
+                        </div>
+                        <label className="text-xs">
+                          Risk class
+                          <select
+                            value={policy.action}
+                            onChange={(event) => setPolicy({ action: event.target.value })}
+                            className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5"
+                          >
+                            <option value="unclassified">Unclassified (blocked)</option>
+                            <option value="read">Read</option>
+                            <option value="write">Write</option>
+                            <option value="destructive">Destructive</option>
+                          </select>
+                        </label>
+                        <label className="flex items-center gap-2 self-end text-xs">
+                          <input
+                            type="checkbox"
+                            checked={policy.enabled}
+                            disabled={policy.action === "unclassified"}
+                            onChange={(event) => setPolicy({ enabled: event.target.checked })}
+                          />
+                          Tool enabled
+                        </label>
+                        {(["USER", "ADMIN"] as const).map((role) => {
+                          const allowedKey = role === "USER" ? "userAllowed" : "adminAllowed";
+                          const approvedKey = role === "USER" ? "userApproved" : "adminApproved";
+                          return (
+                            <div key={role} className="flex flex-wrap gap-4 text-xs">
+                              <label className="flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={policy[allowedKey]}
+                                  onChange={(event) => setPolicy({ [allowedKey]: event.target.checked })}
+                                />
+                                Allow {role}
+                              </label>
+                              <label className="flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={policy[approvedKey]}
+                                  disabled={!policy[allowedKey] || policy.action !== "destructive"}
+                                  onChange={(event) => setPolicy({ [approvedKey]: event.target.checked })}
+                                />
+                                Pre-authorize {role}
+                              </label>
+                            </div>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          disabled={policy.action === "unclassified" || busyId === `mcp-tool-${String(tool.id)}`}
+                          onClick={() => void saveMcpToolPolicy(String(tool.id))}
+                          className="w-fit rounded bg-indigo-700 px-3 py-1.5 text-xs disabled:opacity-50"
+                        >
+                          Save tool policy
+                        </button>
+                      </div>
+                    );
+                  })}
+                </article>
+              );
+            })}
+
+            <div className="rounded border border-slate-800 p-4">
+              <h2 className="mb-3 font-semibold">Execution audit</h2>
+              {mcpExecutions.map((execution) => (
+                <div key={String(execution.id)} className="border-t border-slate-800 py-3 text-xs">
+                  {String((execution.server as Record<string, unknown> | undefined)?.name ?? "server")} / {String((execution.tool as Record<string, unknown> | undefined)?.name ?? "tool")} · {String(execution.status)} · approval {execution.approved ? "recorded" : "not recorded"}
+                </div>
+              ))}
+              {!mcpExecutions.length && <p className="text-sm text-slate-400">No MCP executions recorded.</p>}
+            </div>
+          </section>
+        ) : adminTab === "agents" ? (
+          <section className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded border border-slate-800 p-4">
+              <h2 className="mb-3 font-semibold">Agent roles</h2>
+              <div className="flex flex-wrap gap-2">
+                {agentRoles.map((role) => <span key={role} className="rounded-full border border-slate-700 px-3 py-1 text-xs">{role}</span>)}
+              </div>
+            </div>
+            <div className="rounded border border-slate-800 p-4">
+              <h2 className="mb-3 font-semibold">Recent runs</h2>
+              {agentRuns.map((run) => (
+                <div key={String(run.id)} className="border-t border-slate-800 py-3 text-xs">
+                  {String(run.role)} · {String(run.status)}
+                </div>
+              ))}
+              {!agentRuns.length && <p className="text-sm text-slate-400">No agent runs recorded.</p>}
+            </div>
+          </section>
+        ) : adminTab === "workflows" ? (
+          <section className="grid gap-4 lg:grid-cols-2">
+            {errorText && <p role="alert" className="rounded border border-amber-800 px-4 py-3 text-sm text-amber-200 lg:col-span-2">{errorText}</p>}
+            <div className="rounded border border-slate-800 p-4">
+              <h2 className="mb-3 font-semibold">Templates</h2>
+              {workflowTemplates.map((workflow) => (
+                <div key={String(workflow.id)} className="border-t border-slate-800 py-3">
+                  <div className="text-sm font-medium">{String(workflow.name)}</div>
+                  <div className="text-xs text-slate-400">{String(workflow.description ?? "")}</div>
+                </div>
+              ))}
+            </div>
+            <div className="rounded border border-slate-800 p-4">
+              <h2 className="mb-3 font-semibold">Recent runs</h2>
+              {workflowRuns.map((run) => (
+                <div key={String(run.id)} className="border-t border-slate-800 py-3 text-xs">
+                  {String(run.workflowId)} · {String(run.status)}
+                </div>
+              ))}
+              {!workflowRuns.length && <p className="text-sm text-slate-400">No workflow runs recorded.</p>}
+            </div>
+          </section>
         ) : (
         <>
         {errorText && (
@@ -1926,7 +2913,7 @@ function AdminPage() {
   );
 }
 
-function StatCard({ label, value }: { label: string; value: number }) {
+function StatCard({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="rounded border border-slate-800 bg-slate-900 px-4 py-3">
       <div className="text-xs uppercase tracking-wide text-slate-400">
@@ -1939,14 +2926,25 @@ function StatCard({ label, value }: { label: string; value: number }) {
 
 // Resolve the current session before rendering either the login or project UI.
 function Root() {
-  const pathname = window.location.pathname.replace(/\/+$/, "");
+  const [pathname, setPathname] = useState(
+    window.location.pathname.replace(/\/+$/, "") || "/",
+  );
   const isPublicGuide = pathname === "/guide";
+  const isLanguagesPage = pathname === "/languages";
   const isGuestChatPage = pathname === "/guest-chat";
   const isAdminPage = pathname === "/admin";
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
-    if (isPublicGuide || isGuestChatPage) return;
+    function syncPathname() {
+      setPathname(window.location.pathname.replace(/\/+$/, "") || "/");
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+    window.addEventListener("popstate", syncPathname);
+    return () => window.removeEventListener("popstate", syncPathname);
+  }, []);
+  useEffect(() => {
+    if (isPublicGuide || isLanguagesPage || isGuestChatPage) return;
     // Resolve authentication once; the router sends expired sessions back to login.
     // A failed session lookup is treated as signed out, while loading always completes.
     api
@@ -1954,8 +2952,9 @@ function Root() {
       .then((response) => setUser(response.user))
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [isPublicGuide, isGuestChatPage]);
+  }, [isPublicGuide, isLanguagesPage, isGuestChatPage]);
   if (isPublicGuide) return <UserGuide />;
+  if (isLanguagesPage) return <SupportedLanguagesPage />;
   if (isGuestChatPage) return <GuestChatPage />;
   if (loading) {
     return (
@@ -1993,4 +2992,11 @@ function Root() {
   return <Login />;
 }
 
-createRoot(document.getElementById("root")!).render(<Root />);
+const rootElement = document.getElementById("root");
+if (!rootElement) throw new Error("Codevia AI root element was not found");
+const rootContainer = globalThis as typeof globalThis & {
+  __codeviaRoot?: ReturnType<typeof createRoot>;
+};
+const root = rootContainer.__codeviaRoot ?? createRoot(rootElement);
+rootContainer.__codeviaRoot = root;
+root.render(<Root />);

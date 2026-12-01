@@ -583,16 +583,25 @@ async function localAgentProjectStream(
 // Send same-origin API requests with the signed-in session cookie.
 async function request<T>(url: string, init: RequestInit = {}) {
   const finishActivity = beginApiActivity();
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 120_000);
   try {
     const r = await fetch(url, {
       credentials: "include",
       ...init,
+      signal: controller.signal,
       headers: { "content-type": "application/json", ...(init.headers || {}) },
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.message || "Request failed");
     return d as T;
+  } catch (cause) {
+    if (cause instanceof DOMException && cause.name === "AbortError") {
+      throw new Error("The request timed out. Please try again.");
+    }
+    throw cause;
   } finally {
+    window.clearTimeout(timeout);
     finishActivity();
   }
 }
@@ -671,6 +680,133 @@ export const api = {
       `/api/admin/users/${encodeURIComponent(id)}`,
       { method: "DELETE" },
     ),
+  adminMonitoring: () =>
+    request<{
+      success: true;
+      monitoring: {
+        window: string;
+        aiRequests24h: number | null;
+        aiErrors24h: number | null;
+        auditEvents24h: number | null;
+        workflowRuns: number | null;
+        memories: number | null;
+        tokens24h: number;
+        embeddingItems24h: number;
+        providerHealth: Array<Record<string, unknown>>;
+        status: "ok" | "degraded";
+        warnings: string[];
+      };
+    }>("/api/admin/monitoring"),
+  dailyUsage: () =>
+    request<{
+      success: true;
+      usage: {
+        requestsUsed: number;
+        tokensUsed: number;
+        embeddingItemsUsed: number;
+        limits: { requests: number; tokens: number; embeddingItems: number };
+      };
+    }>("/api/usage/me"),
+  adminSkills: () =>
+    request<{ success: true; skills: Array<Record<string, unknown>> }>(
+      "/api/skills",
+    ),
+  adminRegisterSkill: (skill: Record<string, unknown>) =>
+    request<{ success: true; skill: Record<string, unknown> }>(
+      "/api/admin/skills",
+      { method: "PUT", body: JSON.stringify({ skill }) },
+    ),
+  mcpTools: () =>
+    request<{ success: true; tools: Array<Record<string, unknown>> }>(
+      "/api/mcp/tools",
+    ),
+  mcpExecutions: () =>
+    request<{ success: true; executions: Array<Record<string, unknown>> }>(
+      "/api/mcp/executions",
+    ),
+  adminMcpServers: () =>
+    request<{ success: true; servers: Array<Record<string, unknown>> }>(
+      "/api/admin/mcp/servers",
+    ),
+  adminCreateMcpServer: (input: { name: string; endpoint: string; description?: string }) =>
+    request<{ success: true; server: Record<string, unknown>; discoveredTools: number }>(
+      "/api/admin/mcp/servers",
+      { method: "POST", body: JSON.stringify(input) },
+    ),
+  adminSyncMcpServer: (id: string) =>
+    request<{ success: true; serverId: string; discoveredTools: number }>(
+      `/api/admin/mcp/servers/${encodeURIComponent(id)}/sync`,
+      { method: "POST" },
+    ),
+  adminSetMcpServerEnabled: (id: string, enabled: boolean) =>
+    request<{ success: true; server: Record<string, unknown> }>(
+      `/api/admin/mcp/servers/${encodeURIComponent(id)}`,
+      { method: "PATCH", body: JSON.stringify({ enabled }) },
+    ),
+  adminUpdateMcpToolPolicy: (
+    id: string,
+    policy: {
+      action: "read" | "write" | "destructive";
+      enabled: boolean;
+      permissions: Array<{ role: "USER" | "ADMIN"; allowed: boolean; approved: boolean }>;
+    },
+  ) =>
+    request<{ success: true; tool: Record<string, unknown> }>(
+      `/api/admin/mcp/tools/${encodeURIComponent(id)}`,
+      { method: "PATCH", body: JSON.stringify(policy) },
+    ),
+  agentRoles: () =>
+    request<{ success: true; roles: string[] }>("/api/agents"),
+  agentRuns: () =>
+    request<{ success: true; runs: Array<Record<string, unknown>> }>(
+      "/api/agents/runs",
+    ),
+  workflowTemplates: () =>
+    request<{ success: true; workflows: Array<Record<string, unknown>> }>(
+      "/api/workflows",
+    ),
+  workflowRuns: () =>
+    request<{ success: true; runs: Array<Record<string, unknown>> }>(
+      "/api/workflows/runs",
+    ),
+  runWorkflow: (input: {
+    templateId?: string;
+    projectId?: string;
+    runId?: string;
+    approved?: boolean;
+  }) =>
+    request<{
+      success: true;
+      runId: string;
+      status: string;
+      state: {
+        status: string;
+        steps: Array<{
+          stepId: string;
+          status: string;
+          output?: string;
+          error?: string;
+        }>;
+      };
+    }>("/api/workflows/run", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  adminAllowedModels: () =>
+    request<{ success: true; models: Array<{ id: string; name?: string; approved?: boolean }> }>(
+      "/api/admin/models/allowed",
+    ),
+  adminApproveModel: (input: {
+    id: string;
+    provider: "OpenRouter";
+    promptPricePerMillion: 0;
+    completionPricePerMillion: 0;
+    verifiedFree: true;
+  }) =>
+    request<{ success: true }>("/api/admin/models/approve", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
   // Approve a VS Code extension pairing request so the extension gets a session automatically.
   approvePairing: (code: string) =>
     request<{ success: true }>("/api/auth/pair/approve", {

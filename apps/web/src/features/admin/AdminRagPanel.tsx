@@ -26,6 +26,24 @@ const BOOLEAN_FIELDS: Array<{ key: keyof RagAdminSettings; label: string }> = [
   { key: "includeLineNumbers", label: "Include line numbers" },
 ];
 
+const RAG_HELP: Record<string, string> = {
+  enabled: "Master switch for retrieval-augmented generation. Turn this off to answer without searching stored knowledge.",
+  enableGlobalKnowledge: "Include shared knowledge sources available to every user.",
+  enablePersonalKnowledge: "Include knowledge sources owned by the requesting user.",
+  enableProjectKnowledge: "Include sources attached to the active project.",
+  enableWorkspaceKnowledge: "Include indexed workspace files when available.",
+  enableCitations: "Attach source references to answers when retrieved context is used.",
+  fallbackWithoutRag: "Allow the AI to answer normally when retrieval returns no useful context.",
+  retrievalStrategyTopK: "How many initial search candidates to retrieve before ranking and context limits are applied.",
+  maxContextChunks: "Maximum number of retrieved text chunks sent to the model.",
+  maxContextTokens: "Approximate token budget reserved for retrieved context. Higher values increase prompt size.",
+  minSimilarity: "Discard vector matches below this relevance score (0 to 1). Raise it to prefer precision over recall.",
+  rrfK: "Reciprocal Rank Fusion constant used to combine vector and keyword result lists.",
+  embeddingBatchSize: "Number of text chunks sent per embedding request. Lower this if the provider rejects large batches.",
+  embeddingRequestTimeoutMs: "Maximum wait for one embedding request before it is treated as failed.",
+  embeddingRetryCount: "Retries after a temporary embedding provider failure.",
+};
+
 const NUMBER_FIELDS: Array<{ key: keyof RagAdminSettings; label: string; min: number; max: number; step: number }> = [
   { key: "retrievalStrategyTopK", label: "Top K candidates", min: 1, max: 100, step: 1 },
   { key: "maxContextChunks", label: "Max context chunks", min: 1, max: 40, step: 1 },
@@ -38,15 +56,17 @@ const NUMBER_FIELDS: Array<{ key: keyof RagAdminSettings; label: string; min: nu
 
 function Toggle({
   label,
+  title,
   value,
   onChange,
 }: {
   label: string;
+  title?: string;
   value: boolean;
   onChange: (value: boolean) => void;
 }) {
   return (
-    <label className="flex items-center justify-between gap-3 rounded-md border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-200">
+    <label title={title} className="flex items-center justify-between gap-3 rounded-md border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-200">
       <span>{label}</span>
       <input
         type="checkbox"
@@ -181,6 +201,12 @@ export function AdminRagPanel() {
             RAG engines for both the web app and the VS Code extension. Changes
             take effect without redeployment and are audited.
           </p>
+          <div className="mt-4 rounded-md border border-sky-900/70 bg-sky-950/30 p-4 text-sm text-sky-100">
+            <h2 className="font-medium">Quick guide</h2>
+            <p className="mt-1 text-sky-200/80">
+              RAG searches indexed knowledge and adds the most relevant passages to an AI request. Choose which knowledge scopes are searchable, then tune retrieval and context limits. Changes save immediately; changing the embedding model requires re-indexing existing sources.
+            </p>
+          </div>
         </header>
 
         {error && (
@@ -228,6 +254,7 @@ export function AdminRagPanel() {
               <Toggle
                 key={String(field.key)}
                 label={field.label}
+                title={RAG_HELP[String(field.key)]}
                 value={Boolean(settings[field.key])}
                 onChange={(value) => save({ [field.key]: value } as Partial<RagAdminSettings>)}
               />
@@ -263,7 +290,7 @@ export function AdminRagPanel() {
           <div className="grid gap-3 sm:grid-cols-2">
             {NUMBER_FIELDS.map((field) => (
               <label key={String(field.key)} className="block text-sm">
-                {field.label}
+                <span title={RAG_HELP[String(field.key)]}>{field.label} (?)</span>
                 <input
                   type="number"
                   min={field.min}
@@ -278,7 +305,7 @@ export function AdminRagPanel() {
               </label>
             ))}
             <label className="block text-sm">
-              Minimum similarity
+            <span title={RAG_HELP.minSimilarity}>Minimum similarity (?)</span>
               <input
                 type="number"
                 min={0}

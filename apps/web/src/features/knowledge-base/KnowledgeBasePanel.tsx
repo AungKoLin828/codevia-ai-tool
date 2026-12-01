@@ -10,6 +10,7 @@ import {
 type Props = {
   projectId: string;
   provider: AIProvider;
+  canManage: boolean;
   onClose: () => void;
 };
 
@@ -38,7 +39,7 @@ function SourceLink({ citation }: { citation: RagCitation }) {
   );
 }
 
-export function KnowledgeBasePanel({ projectId, provider, onClose }: Props) {
+export function KnowledgeBasePanel({ projectId, provider, canManage, onClose }: Props) {
   const [sources, setSources] = useState<RagSource[]>([]);
   const [jobs, setJobs] = useState<RagJob[]>([]);
   const [embeddingModel, setEmbeddingModel] = useState("");
@@ -56,6 +57,7 @@ export function KnowledgeBasePanel({ projectId, provider, onClose }: Props) {
   const previousJobStatuses = useRef(new Map<string, RagJob["status"]>());
 
   async function loadSources() {
+    if (!canManage) return;
     setLoading(true);
     setError("");
     try {
@@ -76,6 +78,7 @@ export function KnowledgeBasePanel({ projectId, provider, onClose }: Props) {
   }
 
   async function loadJobs() {
+    if (!canManage) return;
     try {
       const response = await api.rag.jobs(projectId);
       setJobs(response.jobs);
@@ -87,7 +90,7 @@ export function KnowledgeBasePanel({ projectId, provider, onClose }: Props) {
   useEffect(() => {
     void loadSources();
     void loadJobs();
-  }, [projectId, provider]);
+  }, [projectId, provider, canManage]);
 
   useEffect(() => {
     if (!jobs.some((job) => job.status === "QUEUED" || job.status === "RUNNING")) {
@@ -287,8 +290,9 @@ export function KnowledgeBasePanel({ projectId, provider, onClose }: Props) {
               Knowledge Base
             </h2>
             <p className="mt-1 text-sm leading-5 text-slate-400">
-              Index documents, public web pages, GitHub repositories, and saved
-              project files. Chat retrieves passages and cites its sources.
+              {canManage
+                ? "Index documents, public web pages, GitHub repositories, and saved project files. Chat retrieves passages and cites its sources."
+                : "Search approved project knowledge and inspect citations. Source management is restricted to administrators."}
             </p>
           </div>
           <button
@@ -301,13 +305,15 @@ export function KnowledgeBasePanel({ projectId, provider, onClose }: Props) {
         </header>
 
         <div className="flex-1 space-y-5 overflow-auto p-5">
+          {!canManage && (
+            <p className="rounded-xl border border-sky-900 bg-sky-950/30 p-3 text-sm text-sky-200">
+              You have read-only access to project knowledge. Ask an administrator to add, re-index, or remove sources.
+            </p>
+          )}
           <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs leading-5 text-amber-100/80">
-            Indexing sends source text to the selected {provider} provider to
-            create embeddings. Search combines semantic similarity with
-            PostgreSQL full-text ranking. Only import sources you are allowed
-            to share with that provider; check text files for credentials before
-            indexing because secret-like filenames are skipped, but file contents
-            are not automatically redacted.
+            {canManage
+              ? `Indexing sends source text to the selected ${provider} provider to create embeddings. Search combines semantic similarity with PostgreSQL full-text ranking. Only import sources you are allowed to share with that provider; check text files for credentials before indexing because secret-like filenames are skipped, but file contents are not automatically redacted.`
+              : "Search combines semantic similarity with PostgreSQL full-text ranking. Results are limited to knowledge your account is authorized to access."}
           </div>
 
           {(error || notice) && (
@@ -323,7 +329,7 @@ export function KnowledgeBasePanel({ projectId, provider, onClose }: Props) {
             </p>
           )}
 
-          <section className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/50 p-4">
+          {canManage && <section className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/50 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-semibold text-slate-100">Project files</h3>
@@ -340,9 +346,9 @@ export function KnowledgeBasePanel({ projectId, provider, onClose }: Props) {
                 {working ? "Queuing..." : "Queue project indexing"}
               </button>
             </div>
-          </section>
+          </section>}
 
-          <section className="space-y-3 rounded-xl border border-slate-800 p-4">
+          {canManage && <section className="space-y-3 rounded-xl border border-slate-800 p-4">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h3 className="font-semibold text-slate-100">
@@ -409,9 +415,9 @@ export function KnowledgeBasePanel({ projectId, provider, onClose }: Props) {
                 </div>
               </article>
             ))}
-          </section>
+          </section>}
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          {canManage && <div className="grid gap-4 lg:grid-cols-2">
             <form
               onSubmit={(event) => void addDocument(event)}
               className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/50 p-4"
@@ -501,9 +507,9 @@ export function KnowledgeBasePanel({ projectId, provider, onClose }: Props) {
                 </p>
               </form>
             </div>
-          </div>
+          </div>}
 
-          <section className="space-y-3 rounded-xl border border-slate-800 p-4">
+          {canManage && <section className="space-y-3 rounded-xl border border-slate-800 p-4">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h3 className="font-semibold text-slate-100">
@@ -535,7 +541,7 @@ export function KnowledgeBasePanel({ projectId, provider, onClose }: Props) {
                 to enable semantic search for those sources.
               </p>
             )}
-            {!loading && !sources.length && (
+            {canManage && !loading && !sources.length && (
               <p className="rounded-lg bg-slate-900 p-3 text-sm text-slate-400">
                 No sources yet. Add a document or index project files to enable
                 retrieval-augmented project chat.
@@ -555,7 +561,7 @@ export function KnowledgeBasePanel({ projectId, provider, onClose }: Props) {
                     {source.embeddingProvider} / {source.embeddingModel}
                   </p>
                 </div>
-                {confirmDeleteId === source.id ? (
+                {canManage && confirmDeleteId === source.id ? (
                   <div className="flex gap-2">
                     <button
                       type="button"
@@ -574,7 +580,7 @@ export function KnowledgeBasePanel({ projectId, provider, onClose }: Props) {
                       Cancel
                     </button>
                   </div>
-                ) : (
+                ) : canManage ? (
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteId(source.id)}
@@ -583,10 +589,10 @@ export function KnowledgeBasePanel({ projectId, provider, onClose }: Props) {
                   >
                     Remove
                   </button>
-                )}
+                ) : null}
               </article>
             ))}
-          </section>
+          </section>}
 
           <section className="space-y-3 rounded-xl border border-slate-800 p-4">
             <h3 className="font-semibold text-slate-100">Test retrieval</h3>
@@ -600,7 +606,7 @@ export function KnowledgeBasePanel({ projectId, provider, onClose }: Props) {
               />
               <button
                 type="submit"
-                disabled={working || !query.trim() || !sources.length}
+                disabled={working || !query.trim()}
                 className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
               >
                 Search

@@ -6,5 +6,16 @@ export default defineConfig({
   plugins: [react()],
   root: "apps/web",
   server: { port: 5173, strictPort: true },
-  build: { outDir: "dist", emptyOutDir: true },
+  build: {
+    outDir: "dist",
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "react-vendor": ["react", "react-dom"],
+          "markdown-vendor": ["react-markdown", "remark-gfm"],
+        },
+      },
+    },
+  },
 });

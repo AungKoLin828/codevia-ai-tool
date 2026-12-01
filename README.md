@@ -4,6 +4,31 @@ Codevia AI is an AI-assisted project workspace built around GitHub sign-in, Post
 
 The public user guide is available at `/guide` and can be read without signing in. Creating or managing projects and using connected services still requires GitHub authentication.
 
+## Supported programming languages
+
+Codevia AI supports the following languages and markup/style formats through
+the shared language adapter registry:
+
+| Language / format | Typical file extensions | Shared capabilities |
+| --- | --- | --- |
+| Java | `.java`, Maven/Gradle manifests | Detection, symbols, dependencies, build/test commands |
+| JavaScript | `.js`, `.jsx`, `.mjs`, `.cjs` | Detection, symbols, dependencies, build/test commands |
+| TypeScript | `.ts`, `.tsx`, `.mts`, `.cts` | Detection, symbols, dependencies, build/test commands |
+| Python | `.py`, requirements/pyproject/Pipfile | Detection, symbols, dependencies, build/test commands |
+| C# | `.cs`, `.csproj` | Detection, symbols, package dependencies, build/test commands |
+| PHP | `.php`, `composer.json` | Detection, symbols, dependencies, build/test commands |
+| SQL | `.sql` | Table/view detection, symbols and database analysis |
+| HTML | `.html`, `.htm` | Markup detection and project analysis |
+| CSS | `.css`, `.scss`, `.sass`, `.less` | Style detection and project analysis |
+
+Framework and runtime detection includes React, Next.js, Vue, Angular,
+Svelte, Node.js, Express, NestJS, Spring Boot, Django, FastAPI, Flask,
+Laravel, Symfony, and ASP.NET Core.
+
+A public technology overview is available at `/languages`. Web and VS Code
+clients use the same backend language adapters, code analysis, model policy,
+RAG engine and workflow controls.
+
 ## Use Codevia AI with VS Code
 
 The Codevia AI VS Code extension can generate a project and copy its files directly into an open workspace or a local folder you select. Install and configure it using [the extension guide](./apps/vscode-extension/README.md). Project generation through the browser cannot write files directly to your PC; use the extension or download a ZIP and extract it.
@@ -37,6 +62,32 @@ Embeddings use an OpenAI-compatible `/embeddings` endpoint. `RAG_EMBEDDING_MODEL
 
 AI provider settings also support a fallback provider/model, temperature (0–2), and maximum output tokens (1–32,768). Fallback is attempted only for connection interruptions and transient HTTP responses (408, 425, 429, and 5xx); authentication and model errors remain visible. If these settings require schema changes not yet present in your database, apply the corresponding migration intentionally with `npm run prisma:deploy`.
 
+Per-user daily AI quotas default to 100 requests, 100,000 tokens and 5,000 embedding items. Configure `AI_DAILY_REQUEST_LIMIT`, `AI_DAILY_TOKEN_LIMIT`, `AI_MAX_OUTPUT_TOKENS` and `AI_DAILY_EMBEDDING_ITEM_LIMIT` in the server environment to change the limits. Usage and provider health are recorded for the admin monitoring view; the related checked-in migrations must be deployed before these routes are used.
+
+## Deployment smoke check and database recovery
+
+After deploying, set `SMOKE_BASE_URL` to the public site URL and run `npm run smoke:deploy`. The check requires `/api/health` to report a healthy database, confirms that unauthenticated `/api/auth/me` returns the expected `401`, verifies the GitHub OAuth start redirect, and checks that `/languages` serves the web app with security headers. It does not replace authenticated end-to-end testing.
+
+Netlify responses include a restrictive Content Security Policy, frame/content-type protections, a referrer policy, a permissions policy and HSTS. Unexpected API failures return a generic message and a request ID; detailed exception messages are not returned to clients.
+
+For a PostgreSQL custom-format backup, install the PostgreSQL client tools (`pg_dump`, `pg_restore`, and `psql`) and set `BACKUP_PATH` to a new absolute file path. The script reads `DIRECT_URL` when present, otherwise `DATABASE_URL`; it refuses to overwrite an existing archive or checksum:
+
+```powershell
+$env:BACKUP_PATH = "D:\backups\codevia.dump"
+npm run db:backup
+npm run db:backup:verify
+```
+
+Verification checks the SHA-256 sidecar and inspects the archive for required application tables. To exercise a real restore, configure `RESTORE_DATABASE_URL` for a **new, disposable, empty database** and explicitly confirm the target:
+
+```powershell
+$env:RESTORE_DATABASE_URL = "postgresql://restore_user:password@restore-host:5432/codevia_restore"
+$env:CONFIRM_EMPTY_RESTORE_TARGET = "YES"
+npm run db:restore:smoke
+```
+
+The restore smoke test refuses the configured source database, checks that the target has no user tables, restores without `--clean`, and verifies required tables afterward. It imports the full backup, which can contain user/project data; protect it accordingly and use a secured non-production target. A failed partial restore leaves the target non-empty, so create a fresh disposable database before retrying. These commands do not configure backup scheduling, retention or off-site storage, and a recovery process is not considered verified until the restore command succeeds against an authorized staging target.
+
 ## Repository layout
 
 - `apps/web` contains the React/Vite web application.
@@ -49,13 +100,13 @@ AI provider settings also support a fallback provider/model, temperature (0–2)
 ## Local setup
 
 1. Install Node.js 22 LTS, Git and PostgreSQL.
-2. Copy `.env.example` to `.env` and replace `YOUR_POSTGRES_PASSWORD` in `DATABASE_URL` with the password for your local PostgreSQL `postgres` role. The default local URL targets `localhost:5432` and a database named `codevia`; URL-encode special characters in the password. The app, Prisma CLI, and database check all use this one variable.
+2. Copy `.env.example` to `.env` and replace `YOUR_POSTGRES_PASSWORD` in `DATABASE_URL` with the password for your local PostgreSQL `postgres` role. The default local URL targets `localhost:5432` and a database named `codevia`; URL-encode special characters in the password. The app and database check use `DATABASE_URL`; Prisma CLI uses `DIRECT_URL` when configured and otherwise falls back to `DATABASE_URL`.
 3. Create a **separate GitHub OAuth App for local development**. Set its Homepage URL to `http://localhost:8888` and its Authorization callback URL to `http://localhost:8888/api/auth/github/callback`. Put its client ID and secret in `GITHUB_LOCAL_CLIENT_ID` and `GITHUB_LOCAL_CLIENT_SECRET` in your local `.env`. Keep production `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `GITHUB_CALLBACK_URL` configured in Netlify; the app selects OAuth credentials based on whether the sign-in request comes from localhost or the deployed host.
 4. Run `npm install`.
 5. Run `npm run db:setup`. This generates the Prisma client, creates the `codevia` database if it does not exist, and applies the checked-in migrations. The PostgreSQL role must be allowed to create databases.
 6. If you already created the schema tables and enums manually, do not run `db:setup` against that database because the initial migration will try to create them again. Instead, point `DATABASE_URL` at that database and run `npm run db:check`; it reports the selected database/schema and checks whether `public."User"` has the columns required by Prisma.
    After at least one account has signed in, grant it the admin role with `npm run set-admin -- <githubUsername-or-email>`. Alternatively, set `ADMIN_GITHUB_USERNAME` in `.env` and run `npm run set-admin`; the command uses `DIRECT_URL` when configured, otherwise `DATABASE_URL`. Run `npm run set-admin` without either value to list existing users.
-7. If an application change requires database schema changes, apply its migration intentionally with `npm run prisma:deploy` against the intended database. Skip this step when the database already has the required schema; Netlify builds do not run migrations.
+7. If an application change requires database schema changes, apply its migration intentionally with `npm run prisma:deploy` against the intended database. Prisma CLI uses `DIRECT_URL` when configured and falls back to `DATABASE_URL`; use a direct PostgreSQL connection for production migrations and verify the target first with `npm run db:check`. Skip deployment when the database already has the required schema; Netlify builds do not run migrations.
 8. Start the local app at `http://localhost:8888` with `npm run dev:netlify`. This project uses standard Netlify Functions and no Edge Functions, so the development command skips Netlify's unused Deno Edge Functions runtime; this also avoids the runtime-bootstrap network fetch that can fail on restricted connections. The Node-backed API and background functions still load normally. Vite is pinned to Netlify's target port (5173) and will report an error rather than silently switching ports if another dev server is using it; stop any old dev-server terminals, then restart `npm run dev:netlify`. GitHub sign-in also requires outbound HTTPS access to both `github.com` and `api.github.com`; profile requests retry transient connection failures. If sign-in still reports that `api.github.com` cannot be reached, allow it through your firewall or network filter. Always start GitHub sign-in from this same origin. Do not start sign-in on Netlify and then open the localhost callback, or start locally and return to the Netlify callback: the OAuth state cookie is intentionally restricted to the site where login began.
 9. Install and open the Codevia AI VS Code extension before connecting. It provides the local setup helper, verifies downloaded files, creates the default workspace, and starts the agent in the background. Node.js 22 LTS or newer is required. If you are developing the Local Agent from source, run `npm run agent:dev` in a second terminal instead. The app retrieves the pairing token directly from the agent; there is no token to copy.
    For GitHub synchronization, install Git and sign in to GitHub on that PC using Git Credential Manager (or another Git credential helper). Codevia AI uses its encrypted GitHub OAuth token only for repository listing/creation; the token is never sent to the Local Agent.
