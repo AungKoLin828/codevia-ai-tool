@@ -610,7 +610,7 @@ async function request<T>(url: string, init: RequestInit = {}) {
 export const api = {
   // Public system health check for monitoring (backend, database, providers).
   health: () => request<SystemHealth>("/api/health"),
-  // Public guest chat for signed-out visitors; no history is stored.
+  // Public guest chat; history is supplied transiently by the current page.
   guestChat: (messages: { role: "user" | "assistant"; content: string }[]) =>
     request<{ success: true; answer: string }>("/api/guest/chat", {
       method: "POST",

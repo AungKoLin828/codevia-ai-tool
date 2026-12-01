@@ -244,9 +244,9 @@ export async function chatWithAssistant(userId, inputMessages, provider = "OPENR
 }
 /**
  * Public guest chat for visitors who have not signed in. Message history is
- * not persisted anywhere — the client supplies the current message only, the
- * answer is returned, and nothing is written to the database. Requests are
- * rate-limited by remote address to prevent abuse of the shared provider key.
+ * not persisted — the client supplies recent messages as request context and
+ * the answer is returned without writing the conversation to the database.
+ * Requests are rate-limited by remote address to protect the provider key.
  */
 const guestRateBuckets = new Map();
 const GUEST_RATE_LIMIT = 10; // messages
