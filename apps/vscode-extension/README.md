@@ -2,7 +2,7 @@
 
 Codevia AI adds a custom chat panel and coding commands to VS Code. Requests to create a new project from chat use the project-generation workflow and copy the generated files into your open workspace. If no workspace is open, VS Code asks you to choose a local destination folder. You review the file list and confirm before files are written; existing files are skipped unless you explicitly choose to overwrite them.
 
-The extension connects to the hosted Codevia AI backend by default and does not add or require an AI-provider API key inside the extension. It can keep separate sign-ins for both the hosted server and your local development server; after sign-in, that backend becomes active and chat opens automatically. Use **Codevia AI: Select Backend** to switch between signed-in backends. The Local Agent is not required for the extension to save generated files to a folder on your PC.
+The extension connects to the hosted Codevia AI backend by default and does not add or require an AI-provider API key inside the extension. It can keep separate sign-ins for both the hosted server and your local development server; after sign-in, that backend becomes active, chat opens automatically, and the sign-in screen closes. Use **Codevia AI: Select Backend** to switch between signed-in backends. The Local Agent is not required for the extension to save generated files to a folder on your PC.
 
 The Marketplace extension ID is `CodeviaAI.codevia-ai`. Publishing requires access to a VS Code Marketplace publisher named `CodeviaAI`.
 
@@ -114,6 +114,7 @@ Open the Command Palette with `Ctrl+Shift+P` and search for `Codevia AI`.
 - **Run Workflow** — choose a shared workflow template for the selected project, review each step's status and output, and explicitly approve any gated step before continuing.
 - **Clear Findings** — clear Codevia AI review diagnostics.
 - **Chat progress and local actions** — see the actual request, file-save, verification, and review stages; AI-proposed build/test/inspection and package-install commands show live output in chat. The extension asks before running any command and restricts execution to its documented allowlist. Private model reasoning is not exposed.
+- **Request retries** — transient assistant API failures are retried automatically up to three attempts; if a request still fails, use the chat Retry action to resend the same prompt with its original active-file context setting.
 - **Chat action requests** — answer destination, create-files, overwrite/skip/cancel, and review prompts directly in the chat. Choosing a local folder opens the native folder picker.
 - **Dependency installation** — after saving a root `package.json` or `requirements.txt`, choose whether to install dependencies. Install output is shown in the **Codevia AI** Output channel; JavaScript projects use the detected lockfile's package manager (or npm), and Python requirements are installed in a project-local `.venv`.
 

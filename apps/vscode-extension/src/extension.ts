@@ -13,6 +13,7 @@ import {
   isEligibleWorkspacePath,
 } from "./workspaceIndex.js";
 import { normalizeBackendUrl } from "./backendUrl.js";
+import { isRetryableAiError } from "./requestRetry.js";
 
 const DIAGNOSTIC_SOURCE = "Codevia AI";
 let extensionOutput: vscode.OutputChannel | undefined;
@@ -1225,10 +1226,16 @@ async function apiRequest<T>(
             "Your Codevia AI session is missing or expired. Run “Codevia AI: Sign In” and complete browser pairing again.",
           );
       }
+      const errorMessage =
+        typeof errorValue === "string"
+          ? errorValue
+          : typeof data.message === "string"
+            ? data.message
+            : undefined;
       throw new Error(
-        errorValue ||
-          data.message ||
-          `Codevia AI API returned HTTP ${response.status} for ${path}`,
+        errorMessage
+          ? `${errorMessage} (HTTP ${response.status})`
+          : `Codevia AI API returned HTTP ${response.status} for ${path}`,
       );
     }
     return data as T;
@@ -1552,7 +1559,18 @@ const vscode=acquireVsCodeApi();const github=document.getElementById('github');c
                 `Connected to ${environmentLabel}${identity ? ` as ${identity}` : ""}. ${nextStep}`,
               );
               setTimeout(() => {
-                void vscode.commands.executeCommand("codevia.openChat");
+                void vscode.commands
+                  .executeCommand("codevia.openChat")
+                  .then(
+                    () => panel.dispose(),
+                    (error: unknown) => {
+                      const message =
+                        error instanceof Error ? error.message : String(error);
+                      vscode.window.showErrorMessage(
+                        `Signed in successfully, but Codevia AI chat could not be opened: ${message}`,
+                      );
+                    },
+                  );
               }, 600);
               return;
             } catch (error) {
@@ -2547,22 +2565,6 @@ async function executeApprovedLocalCommands(
   return results;
 }
 
-/** True for transient failures worth retrying: network errors, timeouts, and 429/5xx. */
-function isRetryableAiError(cause: unknown): boolean {
-  if (cause instanceof TypeError) return true; // fetch network failure
-  const message = cause instanceof Error ? cause.message.toLowerCase() : "";
-  if (!message) return false;
-  return (
-    message.includes("timed out") ||
-    message.includes("timeout") ||
-    message.includes("http 429") ||
-    /http 5\d\d/.test(message) ||
-    message.includes("econnreset") ||
-    message.includes("enotfound") ||
-    message.includes("fetch failed")
-  );
-}
-
 async function askModel(
   context: vscode.ExtensionContext,
   systemPrompt: string,
@@ -3138,7 +3140,7 @@ async function openChat(
     if(m.type==='providerSaved'){provStatus.textContent='Saved ✓';provKey.value='';provSave.disabled=false;}
     if(m.type==='providerError'){provStatus.textContent=m.text;provSave.disabled=false;}
     if (m.type==='reply'){addReply(m.text,m.retryPrompt);send.disabled=false;status.textContent=m.backend||'Ready';input.focus();}
-    if(m.type==='error'){if(m.retryPrompt){addReply('Error: '+m.text,m.retryPrompt);}else{const d=add('assistant','Error: '+m.text);const retry=document.createElement('button');retry.textContent='Retry';retry.style.marginTop='6px';retry.addEventListener('click',()=>{d.remove();send.disabled=false;input.value=m.prompt||'';input.focus();if(input.value)send.click();});d.appendChild(retry);}messages.scrollTop=messages.scrollHeight;send.disabled=false;status.textContent=m.backend;}
+    if(m.type==='error'){if(m.retryPrompt){addReply('Error: '+m.text,m.retryPrompt);}else{const d=add('assistant','Error: '+m.text);const retry=document.createElement('button');retry.textContent='Retry';retry.style.marginTop='6px';retry.addEventListener('click',()=>{retry.disabled=true;d.remove();send.disabled=false;input.value=m.prompt||'';includeContext.checked=m.includeContext!==false;input.focus();if(input.value)send.click();});d.appendChild(retry);}messages.scrollTop=messages.scrollHeight;send.disabled=false;status.textContent=m.backend;}
   });
   </script></body></html>`;
   panel.webview.onDidReceiveMessage(

@@ -1,49 +1,8 @@
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
-import { callMCPTool, discoverMCPTools, validateMcpEndpoint } from "../../packages/mcp-engine/index.js";
+import { callMCPTool, discoverMCPTools } from "../../packages/mcp-engine/index.js";
 import { evaluateJobPermission } from "../../packages/tool-engine/index.js";
 import { validateSkillPayload, validateSkillSchema, } from "../../packages/skills-engine/index.js";
+import { assertPublicMcpEndpoint, createPinnedMCPTransport, } from "./mcp-transport.js";
 import { prisma } from "./db.js";
-function isPrivateAddress(address) {
-    const lowered = address.toLowerCase().split("%")[0];
-    if (lowered.includes(":")) {
-        return (lowered === "::" ||
-            lowered === "::1" ||
-            lowered.startsWith("fc") ||
-            lowered.startsWith("fd") ||
-            /^fe[89ab]/.test(lowered) ||
-            lowered.startsWith("::ffff:"));
-    }
-    const parts = lowered.split(".").map(Number);
-    if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
-        return true;
-    }
-    const [a, b] = parts;
-    return (a === 0 || a === 10 || a === 127 ||
-        (a === 100 && b >= 64 && b <= 127) ||
-        (a === 169 && b === 254) ||
-        (a === 172 && b >= 16 && b <= 31) ||
-        (a === 192 && (b === 0 || b === 168)) ||
-        (a === 198 && (b === 18 || b === 19)) ||
-        a >= 224);
-}
-async function assertPublicEndpoint(endpoint) {
-    const normalized = validateMcpEndpoint(endpoint);
-    const hostname = new URL(normalized).hostname;
-    if (isIP(hostname))
-        throw new Error("MCP endpoint must use a public DNS hostname");
-    let addresses;
-    try {
-        addresses = await lookup(hostname, { all: true, verbatim: true });
-    }
-    catch {
-        throw new Error("MCP endpoint hostname could not be resolved");
-    }
-    if (!addresses.length || addresses.some(({ address }) => isPrivateAddress(address))) {
-        throw new Error("MCP endpoint hostname must resolve only to public IP addresses");
-    }
-    return normalized;
-}
 function actionToJobType(action) {
     if (action === "read")
         return "FILE_READ";
@@ -135,8 +94,9 @@ export async function createMCPServer(input) {
     if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$/.test(input.name)) {
         throw new Error("MCP server name must be 2–64 letters, numbers, dots, underscores or hyphens");
     }
-    const endpoint = await assertPublicEndpoint(input.endpoint);
-    const discovered = await discoverMCPTools(endpoint);
+    const endpoint = await assertPublicMcpEndpoint(input.endpoint);
+    const transport = createPinnedMCPTransport(endpoint);
+    const discovered = await discoverMCPTools(endpoint, transport);
     const server = await prisma.mCPServer.upsert({
         where: { name: input.name },
         update: { endpoint, description: input.description ?? null, enabled: true },
@@ -152,8 +112,9 @@ export async function refreshMCPServer(serverId) {
     const server = await prisma.mCPServer.findUnique({ where: { id: serverId } });
     if (!server?.endpoint)
         throw new Error("MCP server endpoint is not configured");
-    const endpoint = await assertPublicEndpoint(server.endpoint);
-    const discovered = await discoverMCPTools(endpoint);
+    const endpoint = await assertPublicMcpEndpoint(server.endpoint);
+    const transport = createPinnedMCPTransport(endpoint);
+    const discovered = await discoverMCPTools(endpoint, transport);
     const count = await syncDiscoveredTools(server.id, discovered);
     return { serverId: server.id, discoveredTools: count };
 }
@@ -222,7 +183,8 @@ export async function executeRemoteMCPTool(input) {
     });
     if (!decision.allowed)
         throw new Error(decision.reason);
-    const endpoint = await assertPublicEndpoint(configured.server.endpoint);
+    const endpoint = await assertPublicMcpEndpoint(configured.server.endpoint);
+    const transport = createPinnedMCPTransport(endpoint);
     const log = await prisma.mCPExecutionLog.create({
         data: {
             serverId: configured.serverId,
@@ -234,7 +196,7 @@ export async function executeRemoteMCPTool(input) {
         },
     });
     try {
-        const result = await callMCPTool(endpoint, configured.name, input.args);
+        const result = await callMCPTool(endpoint, configured.name, input.args, transport);
         if (result.isError)
             throw new Error("MCP tool reported an execution error");
         const output = result.structuredContent ?? result.content;
