@@ -159,7 +159,7 @@
             "Use the deployed Codevia AI Netlify site."
           ],
           "default": "netlify",
-          "description": "Choose whether Codevia AI uses your local development server or the hosted server. Legacy devforge.* settings are honored until you set a Codevia AI value."
+          "description": "Choose the backend for Codevia AI. The hosted server is the default; choose local only when running a local development server."
         },
         "codevia.localBackendUrl": {
           "type": "string",

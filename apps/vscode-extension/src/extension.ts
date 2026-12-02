@@ -1144,7 +1144,10 @@ function getBackendUrl(environment = getBackendEnvironment()): string {
 }
 
 function getBackendEnvironment(): BackendEnvironment {
-  return getExtensionSetting<BackendEnvironment>("backendEnvironment", "netlify");
+  const configured = vscode.workspace
+    .getConfiguration("codevia")
+    .get<BackendEnvironment>("backendEnvironment", "netlify");
+  return configured === "local" ? "local" : "netlify";
 }
 
 async function setBackendEnvironment(
@@ -1401,6 +1404,43 @@ async function chooseSignInBackend(
   if (choice) await signIn(context, choice.environment);
 }
 
+async function hasValidSession(
+  context: vscode.ExtensionContext,
+  environment: BackendEnvironment,
+): Promise<boolean> {
+  const token = await context.secrets.get(getSessionSecretKey(environment));
+  if (!token) return false;
+
+  const baseUrl = getBackendUrl(environment);
+  if (!isAllowedBackendUrl(baseUrl)) {
+    throw new Error("Invalid Codevia AI backend URL.");
+  }
+  const response = await fetchBackendWithRetry(
+    `${baseUrl}/api/auth/me`,
+    {
+      headers: {
+        Accept: "application/json",
+        Cookie: token.startsWith("devforge_session=")
+          ? token
+          : `devforge_session=${token}`,
+      },
+    },
+  );
+  if (response.status === 401) {
+    await context.secrets.delete(getSessionSecretKey(environment));
+    return false;
+  }
+  if (!response.ok) {
+    const data = (await response.json().catch(() => ({}))) as {
+      message?: string;
+    };
+    throw new Error(
+      data.message || `Could not verify Codevia AI sign-in (HTTP ${response.status}).`,
+    );
+  }
+  return true;
+}
+
 /**
  * Automated sign-in via device pairing:
  *  1. The extension asks the backend for a one-time pairing code.
@@ -1417,6 +1457,22 @@ async function signIn(
   if (!isAllowedBackendUrl(baseUrl)) {
     vscode.window.showErrorMessage(
       "Invalid backend URL. Use HTTPS for Netlify or localhost HTTP for local development.",
+    );
+    return;
+  }
+
+  try {
+    if (await hasValidSession(context, environment)) {
+      if (getBackendEnvironment() !== environment) {
+        await setBackendEnvironment(environment);
+      }
+      refreshCommandsTree();
+      await vscode.commands.executeCommand("codevia.openChat");
+      return;
+    }
+  } catch (error) {
+    vscode.window.showErrorMessage(
+      `Could not verify your Codevia AI session: ${error instanceof Error ? error.message : String(error)}`,
     );
     return;
   }
@@ -1558,20 +1614,18 @@ const vscode=acquireVsCodeApi();const github=document.getElementById('github');c
               vscode.window.showInformationMessage(
                 `Connected to ${environmentLabel}${identity ? ` as ${identity}` : ""}. ${nextStep}`,
               );
-              setTimeout(() => {
-                void vscode.commands
-                  .executeCommand("codevia.openChat")
-                  .then(
-                    () => panel.dispose(),
-                    (error: unknown) => {
-                      const message =
-                        error instanceof Error ? error.message : String(error);
-                      vscode.window.showErrorMessage(
-                        `Signed in successfully, but Codevia AI chat could not be opened: ${message}`,
-                      );
-                    },
-                  );
-              }, 600);
+              void vscode.commands
+                .executeCommand("codevia.openChat")
+                .then(
+                  () => panel.dispose(),
+                  (error: unknown) => {
+                    const message =
+                      error instanceof Error ? error.message : String(error);
+                    vscode.window.showErrorMessage(
+                      `Signed in successfully, but Codevia AI chat could not be opened: ${message}`,
+                    );
+                  },
+                );
               return;
             } catch (error) {
               await context.secrets.delete(sessionSecretKey);
@@ -3059,6 +3113,19 @@ async function openChat(
   context: vscode.ExtensionContext,
   output: vscode.OutputChannel,
 ): Promise<void> {
+  const environment = getBackendEnvironment();
+  try {
+    if (!(await hasValidSession(context, environment))) {
+      await signIn(context, environment);
+      return;
+    }
+  } catch (error) {
+    vscode.window.showErrorMessage(
+      `Could not verify your Codevia AI session: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return;
+  }
+
   const panel = vscode.window.createWebviewPanel(
     "devforgeChat",
     "Codevia AI",

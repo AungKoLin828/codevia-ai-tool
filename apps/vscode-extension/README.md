@@ -16,7 +16,7 @@ The extension supports both environments without changing the Codevia AI web app
 - `Local Backend Url` defaults to `http://localhost:8888`.
 - `Netlify Backend Url` defaults to `https://codevia-ai-tool.netlify.app`.
 
-The current setting namespace is `codevia.*`. Existing `devforge.*` values are still read when no corresponding `codevia.*` value is set, so workspaces and user settings continue to work after upgrading. New or changed settings are saved under `codevia.*`.
+The current setting namespace is `codevia.*`. The hosted backend is the default, so an older `devforge.backendEnvironment=local` setting will not silently send requests to localhost. Choose **local** explicitly in `codevia.backendEnvironment` to use your development server. Legacy `devforge.*` values for backend URLs and other settings are still read when no corresponding `codevia.*` value is set.
 
 If an older setting points to `https://devforge-ai-tool.netlify.app`, the extension automatically updates that previous hosted URL to `https://codevia-ai-tool.netlify.app`.
 
