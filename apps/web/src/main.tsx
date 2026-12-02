@@ -567,12 +567,12 @@ function GuestChatPage() {
 }
 
 // Landing screen and GitHub sign-in entry point for unauthenticated visitors.
-function Login() {
+function Login({ returnTo }: { returnTo?: string } = {}) {
   const [signingIn, setSigningIn] = useState(false);
   function startGitHubLogin() {
     if (signingIn) return;
     setSigningIn(true);
-    api.login();
+    api.login(returnTo);
   }
 
   const capabilities = [
@@ -2924,6 +2924,66 @@ function StatCard({ label, value }: { label: string; value: number | string }) {
   );
 }
 
+function ExtensionPairing({ code }: { code: string }) {
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .approvePairing(code)
+      .then(() => {
+        window.location.replace("/");
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Could not connect VS Code to your Codevia AI account.",
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [code]);
+
+  if (error) {
+    return (
+      <main className="min-h-screen grid place-items-center bg-slate-950 p-6 text-slate-200">
+        <section className="max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6">
+          <h1 className="text-lg font-semibold">Could not connect VS Code</h1>
+          <p className="mt-2 text-sm text-slate-400">{error}</p>
+          <a
+            href="/"
+            className="mt-5 inline-flex rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+          >
+            Go to Codevia AI
+          </a>
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <div
+      className="min-h-screen grid place-items-center bg-slate-950 text-slate-200"
+      role="status"
+      aria-live="polite"
+    >
+      <span className="api-loading-spinner mr-3" aria-hidden="true" />
+      Connecting VS Code…
+    </div>
+  );
+}
+
+function RedirectHome() {
+  useEffect(() => {
+    window.location.replace("/");
+  }, []);
+  return null;
+}
+
 // Resolve the current session before rendering either the login or project UI.
 function Root() {
   const [pathname, setPathname] = useState(
@@ -2933,6 +2993,10 @@ function Root() {
   const isLanguagesPage = pathname === "/languages";
   const isGuestChatPage = pathname === "/guest-chat";
   const isAdminPage = pathname === "/admin";
+  const pairingCode =
+    pathname === "/connect"
+      ? new URLSearchParams(window.location.search).get("code")
+      : null;
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -2956,6 +3020,7 @@ function Root() {
   if (isPublicGuide) return <UserGuide />;
   if (isLanguagesPage) return <SupportedLanguagesPage />;
   if (isGuestChatPage) return <GuestChatPage />;
+  if (pathname === "/connect" && !pairingCode) return <RedirectHome />;
   if (loading) {
     return (
       <div className="min-h-screen grid place-items-center bg-slate-950 text-slate-200">
@@ -2968,6 +3033,13 @@ function Root() {
           <span>Loading Codevia AI...</span>
         </div>
       </div>
+    );
+  }
+  if (pairingCode) {
+    return user ? (
+      <ExtensionPairing code={pairingCode} />
+    ) : (
+      <Login returnTo={`${window.location.pathname}${window.location.search}`} />
     );
   }
   if (user) {
