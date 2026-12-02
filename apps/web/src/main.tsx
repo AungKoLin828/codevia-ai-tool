@@ -2926,13 +2926,14 @@ function StatCard({ label, value }: { label: string; value: number | string }) {
 
 function ExtensionPairing({ code }: { code: string }) {
   const [error, setError] = useState<string | null>(null);
+  const [connected, setConnected] = useState(false);
 
   useEffect(() => {
     let active = true;
     api
       .approvePairing(code)
       .then(() => {
-        window.location.replace("/");
+        if (active) setConnected(true);
       })
       .catch((cause: unknown) => {
         if (active) {
@@ -2960,6 +2961,27 @@ function ExtensionPairing({ code }: { code: string }) {
           >
             Go to Codevia AI
           </a>
+        </section>
+      </main>
+    );
+  }
+
+  if (connected) {
+    return (
+      <main className="min-h-screen grid place-items-center bg-slate-950 p-6 text-slate-200">
+        <section
+          className="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-400/10 text-3xl text-emerald-300">
+            ✓
+          </div>
+          <h1 className="mt-5 text-xl font-semibold">Authentication successful</h1>
+          <p className="mt-2 text-sm leading-6 text-slate-400">
+            VS Code is now connected to your Codevia AI account. You can close
+            this tab and return to VS Code.
+          </p>
         </section>
       </main>
     );

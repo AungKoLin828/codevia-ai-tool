@@ -83,7 +83,7 @@ The extension uses one-time browser pairing to sign in, so you don't need to cop
 
 1. In VS Code, press `Ctrl+Shift+P`.
 2. Run **Codevia AI: Sign In (Choose Backend)** and select Local or Hosted, or use one of the direct backend sign-in commands. You can connect both environments independently.
-3. In the browser opened for that backend, sign in with GitHub if needed. The browser returns to the Codevia AI home page after connecting; no separate connection approval screen is required.
+3. In the browser opened for that backend, sign in with GitHub if needed. After authentication, a confirmation page shows that VS Code is connected; close the tab and return to VS Code.
 4. Return to VS Code; the extension stores the session in VS Code SecretStorage, selects that backend, and opens chat.
 5. Run **Codevia AI: Select Backend** later to switch between signed-in backends, then run **Codevia AI: Select Project** for the selected backend.
 
