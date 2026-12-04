@@ -232,9 +232,6 @@ function SupportedLanguagesPage() {
           <BrandWordmark />
         </AppLink>
         <nav className="flex items-center gap-3" aria-label="Supported technologies navigation">
-          <AppLink href="/guide" className="hidden px-2 py-2 text-sm text-slate-300 hover:text-white sm:inline">
-            User guide
-          </AppLink>
           <AppLink
             href="/"
             className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-indigo-400 hover:text-white"
@@ -406,43 +403,58 @@ function UserGuide() {
 }
 
 function GuestChatPage() {
-  const [guestMessages, setGuestMessages] = useState<
-    Array<{ role: "user" | "assistant"; content: string }>
-  >([]);
+  type GuestChatMessage = { role: "user" | "assistant"; content: string };
+  const [guestMessages, setGuestMessages] = useState<GuestChatMessage[]>([]);
   const [guestInput, setGuestInput] = useState("");
   const [guestBusy, setGuestBusy] = useState(false);
   const [guestError, setGuestError] = useState<string | null>(null);
+  const [guestRetryNotice, setGuestRetryNotice] = useState<string | null>(null);
+  const [lastFailedGuestMessages, setLastFailedGuestMessages] =
+    useState<GuestChatMessage[] | null>(null);
   const guestBusyRef = useRef(false);
   const guestEndRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     guestEndRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [guestMessages, guestBusy]);
 
-  async function sendGuestMessage() {
-    const question = guestInput.trim();
+  async function sendGuestMessage(retryMessages?: GuestChatMessage[]) {
+    const question = retryMessages?.[retryMessages.length - 1]?.content ??
+      guestInput.trim();
     if (!question || guestBusyRef.current) return;
     guestBusyRef.current = true;
-    const nextMessages = [
-      ...guestMessages.slice(-5),
-      { role: "user" as const, content: question },
-    ];
-    setGuestMessages(nextMessages);
-    setGuestInput("");
+    const nextMessages =
+      retryMessages ??
+      [...guestMessages.slice(-5), { role: "user", content: question }];
+    if (!retryMessages) {
+      setGuestMessages(nextMessages);
+      setGuestInput("");
+      setLastFailedGuestMessages(null);
+    }
     setGuestBusy(true);
     setGuestError(null);
+    setGuestRetryNotice(null);
     try {
-      const response = await api.guestChat(nextMessages);
+      const response = await withTransientAiRetry(
+        () => api.guestChat(nextMessages),
+        (message) =>
+          setGuestRetryNotice(
+            `The AI request failed transiently (${message}). Retrying automatically…`,
+          ),
+      );
       setGuestMessages((current) => [
         ...current,
         { role: "assistant", content: response.answer },
       ]);
+      setLastFailedGuestMessages(null);
     } catch (cause) {
       setGuestError(
         cause instanceof Error
           ? cause.message
           : "Could not get a response. Please try again.",
       );
+      setLastFailedGuestMessages(nextMessages);
     } finally {
+      setGuestRetryNotice(null);
       guestBusyRef.current = false;
       setGuestBusy(false);
     }
@@ -511,15 +523,29 @@ function GuestChatPage() {
               </div>
             ))}
             {guestBusy && (
-              <p className="text-xs text-amber-300">Thinking…</p>
+              <p className="text-xs text-amber-300" role="status">
+                {guestRetryNotice ?? "Thinking…"}
+              </p>
             )}
             {guestError && (
-              <p
+              <div
                 className="rounded-xl bg-red-950/50 px-4 py-2.5 text-sm text-red-300"
                 role="alert"
               >
-                {guestError}
-              </p>
+                <p>{guestError}</p>
+                {lastFailedGuestMessages && (
+                  <button
+                    type="button"
+                    disabled={guestBusy}
+                    onClick={() =>
+                      void sendGuestMessage(lastFailedGuestMessages)
+                    }
+                    className="mt-2 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-500 disabled:cursor-wait disabled:opacity-50"
+                  >
+                    Retry request
+                  </button>
+                )}
+              </div>
             )}
             <div ref={guestEndRef} />
           </div>
@@ -554,6 +580,7 @@ function GuestChatPage() {
               onClick={() => {
                 setGuestMessages([]);
                 setGuestError(null);
+                setLastFailedGuestMessages(null);
               }}
               className="mt-3 text-xs text-slate-500 underline-offset-2 transition hover:text-slate-300 hover:underline"
             >
@@ -633,12 +660,6 @@ function Login({ returnTo }: { returnTo?: string } = {}) {
             className="px-2 py-2 text-sm font-medium text-indigo-300 transition hover:text-indigo-200"
           >
             Try guest chat
-          </AppLink>
-          <AppLink
-            href="/guide"
-            className="px-2 py-2 text-sm font-medium text-slate-300 transition hover:text-white"
-          >
-            User guide
           </AppLink>
           <button
             onClick={startGitHubLogin}
@@ -820,12 +841,6 @@ function Login({ returnTo }: { returnTo?: string } = {}) {
           <span>
             Codevia AI · Your projects stay yours.{" "}
             <AppLink
-              href="/guide"
-              className="ml-2 text-indigo-300 hover:text-indigo-200"
-            >
-              User guide
-            </AppLink>
-            <AppLink
               href="/guest-chat"
               className="ml-2 text-indigo-300 hover:text-indigo-200"
             >
@@ -887,6 +902,34 @@ function isRetryableAiRequestError(cause: unknown): boolean {
     message.includes("rate limit") ||
     message.includes("overloaded")
   );
+}
+
+async function withTransientAiRetry<T>(
+  request: () => Promise<T>,
+  onRetry: (message: string) => void,
+): Promise<T> {
+  try {
+    return await request();
+  } catch (initialCause) {
+    if (!isRetryableAiRequestError(initialCause)) throw initialCause;
+    const message =
+      initialCause instanceof Error
+        ? initialCause.message
+        : String(initialCause);
+    onRetry(message);
+    let cause: unknown = initialCause;
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      await new Promise((resolve) =>
+        window.setTimeout(resolve, 750 * attempt),
+      );
+      try {
+        return await request();
+      } catch (retryCause) {
+        cause = retryCause;
+      }
+    }
+    throw cause;
+  }
 }
 
 function App({ user }: { user: User }) {
@@ -964,10 +1007,10 @@ function App({ user }: { user: User }) {
     chatEndRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [chatMessages, chatBusy]);
   const [knowledgeBaseOpen, setKnowledgeBaseOpen] = useState(false);
-  // Keep the last failed chat question so the Retry button can replay it.
-  const [lastFailedChatQuestion, setLastFailedChatQuestion] = useState<
-    string | null
-  >(null);
+  const [lastFailedChatRequest, setLastFailedChatRequest] = useState<{
+    question: string;
+    messages: ChatMessage[];
+  } | null>(null);
   const [deletingProjectId, setDeletingProjectId] = useState<string | null>(
     null,
   );
@@ -1317,21 +1360,25 @@ function App({ user }: { user: User }) {
   // Every AI process runs from chat: plain questions are answered, and
   // requests like "generate...", "modify...", or "review..."
   // trigger the matching Codevia workflow and report each step in the chat.
-  async function sendChatMessage() {
-    const question = chatInput.trim();
+  async function sendChatMessage(retryRequest?: {
+    question: string;
+    messages: ChatMessage[];
+  }) {
+    const question = retryRequest?.question ?? chatInput.trim();
     if (!selected || !question || chatBusyRef.current) return;
     chatBusyRef.current = true;
 
     const intent = detectChatIntent(question);
-    const nextMessages: ChatMessage[] = [
-      ...chatMessagesRef.current.slice(-11),
-      { role: "user", content: question },
-    ];
+    const nextMessages: ChatMessage[] =
+      retryRequest?.messages ?? [
+        ...chatMessagesRef.current.slice(-11),
+        { role: "user", content: question },
+      ];
     setChatMessages(nextMessages);
     chatMessagesRef.current = nextMessages;
     setChatInput("");
     setChatBusy(true);
-    setLastFailedChatQuestion(null);
+    setLastFailedChatRequest(null);
     const say = (text: string) =>
       setChatMessages((current) => [
         ...current,
@@ -1419,10 +1466,12 @@ function App({ user }: { user: User }) {
         return;
       }
       // Plain assistant question.
-      const response = await api.chat(
-        selected.id,
-        nextMessages,
-        selectedAIProvider,
+      const response = await withTransientAiRetry(
+        () => api.chat(selected.id, nextMessages, selectedAIProvider),
+        (message) =>
+          say(
+            `The AI request failed transiently (${message}). Retrying automatically…`,
+          ),
       );
       setChatMessages((current) => [
         ...current,
@@ -1433,46 +1482,11 @@ function App({ user }: { user: User }) {
         },
       ]);
     } catch (cause) {
-      const message =
-        cause instanceof Error
-          ? cause.message
-          : "Could not get an AI response.";
-      const canRetry = isRetryableAiRequestError(cause);
-      // Transient AI/network failures are retried automatically before an error is shown.
-      if (canRetry) {
-        say(
-          `The AI request failed transiently (${message}). Retrying automatically…`,
-        );
-        for (let attempt = 1; attempt <= 2; attempt += 1) {
-          try {
-            await new Promise((resolve) =>
-              window.setTimeout(resolve, 750 * attempt),
-            );
-            const response = await api.chat(
-              selected.id,
-              nextMessages,
-              selectedAIProvider,
-            );
-            setChatMessages((current) => [
-              ...current,
-              {
-                role: "assistant",
-                content: response.answer,
-                citations: response.citations,
-              },
-            ]);
-            setChatBusy(false);
-            return;
-          } catch (retryCause) {
-            cause = retryCause;
-          }
-        }
-      }
       const finalMessage =
         cause instanceof Error
           ? cause.message
           : "Could not get an AI response.";
-      setLastFailedChatQuestion(question);
+      setLastFailedChatRequest({ question, messages: nextMessages });
       // Retry and error reporting stay inside the chat panel; no alert modal.
       setChatMessages((current) => [
         ...current,
@@ -1522,12 +1536,6 @@ function App({ user }: { user: User }) {
               Admin
             </AppLink>
           )}
-          <AppLink
-            href="/guide"
-            className="text-slate-300 transition hover:text-white"
-          >
-            User guide
-          </AppLink>
           <span className="text-slate-400">
             {user.githubUsername || user.email}
           </span>
@@ -1716,7 +1724,7 @@ function App({ user }: { user: User }) {
                     setChatMessages([]);
                     chatMessagesRef.current = [];
                     localStorage.removeItem(`codevia.chat.${selected.id}`);
-                    setLastFailedChatQuestion(null);
+                    setLastFailedChatRequest(null);
                   }}
                   disabled={!selected || chatBusy}
                   className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
@@ -1878,16 +1886,15 @@ function App({ user }: { user: User }) {
                 Thinking about your question...
               </p>
             )}
-            {lastFailedChatQuestion && !chatBusy && (
+            {lastFailedChatRequest && !chatBusy && (
               <div className="rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-xs text-red-200">
                 <p>The last request failed.</p>
                 <button
                   type="button"
                   onClick={() => {
-                    const question = lastFailedChatQuestion;
-                    setLastFailedChatQuestion(null);
-                    setChatInput(question);
-                    window.setTimeout(() => void sendChatMessage(), 0);
+                    const retryRequest = lastFailedChatRequest;
+                    setLastFailedChatRequest(null);
+                    void sendChatMessage(retryRequest);
                   }}
                   className="mt-2 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-500"
                 >
@@ -2999,6 +3006,50 @@ function ExtensionPairing({ code }: { code: string }) {
   );
 }
 
+function ExtensionVerification({ returnTo }: { returnTo: string }) {
+  const [signingIn, setSigningIn] = useState(false);
+
+  return (
+    <main className="min-h-screen grid place-items-center bg-slate-950 p-6 text-slate-200">
+      <section className="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center shadow-2xl shadow-black/30">
+        <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-indigo-400/10 text-2xl text-indigo-300">
+          &lt;/&gt;
+        </div>
+        <p className="mt-5 text-xs font-semibold uppercase tracking-[0.2em] text-indigo-300">
+          VS Code extension verification
+        </p>
+        <h1 className="mt-3 text-2xl font-semibold text-white">
+          Connect Codevia AI to VS Code
+        </h1>
+        <p className="mt-3 text-sm leading-6 text-slate-400">
+          Sign in with GitHub to verify your account and securely approve the
+          Codevia AI extension connection. You'll return here to finish
+          verification.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            if (signingIn) return;
+            setSigningIn(true);
+            api.login(returnTo);
+          }}
+          disabled={signingIn}
+          aria-busy={signingIn}
+          className="mt-7 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-wait disabled:opacity-75"
+        >
+          {signingIn && (
+            <span className="api-loading-spinner" aria-hidden="true" />
+          )}
+          {signingIn ? "Connecting to GitHub..." : "Verify with GitHub"}
+        </button>
+        <p className="mt-5 text-xs text-slate-500">
+          This only connects your account to the VS Code extension.
+        </p>
+      </section>
+    </main>
+  );
+}
+
 function RedirectHome() {
   useEffect(() => {
     window.location.replace("/");
@@ -3021,6 +3072,14 @@ function Root() {
       : null;
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    if (!pairingCode) return;
+    const previousTitle = document.title;
+    document.title = "Codevia AI Extension Verification";
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [pairingCode]);
   useEffect(() => {
     function syncPathname() {
       setPathname(window.location.pathname.replace(/\/+$/, "") || "/");
@@ -3061,7 +3120,9 @@ function Root() {
     return user ? (
       <ExtensionPairing code={pairingCode} />
     ) : (
-      <Login returnTo={`${window.location.pathname}${window.location.search}`} />
+      <ExtensionVerification
+        returnTo={`${window.location.pathname}${window.location.search}`}
+      />
     );
   }
   if (user) {
