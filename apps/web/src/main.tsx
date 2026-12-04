@@ -102,25 +102,37 @@ function AssistantMarkdown({ content }: { content: string }) {
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
-          p: ({ children }) => <p className="my-2 first:mt-0 last:mb-0">{children}</p>,
+          p: ({ children }) => (
+            <p className="my-2 first:mt-0 last:mb-0">{children}</p>
+          ),
           ul: ({ children }) => (
             <ul className="my-2 list-disc space-y-1 pl-5">{children}</ul>
           ),
           ol: ({ children }) => (
             <ol className="my-2 list-decimal space-y-1 pl-5">{children}</ol>
           ),
-          li: ({ children }) => <li className="marker:text-slate-500">{children}</li>,
+          li: ({ children }) => (
+            <li className="marker:text-slate-500">{children}</li>
+          ),
           h1: ({ children }) => (
-            <h1 className="mt-4 mb-2 text-lg font-bold first:mt-0">{children}</h1>
+            <h1 className="mt-4 mb-2 text-lg font-bold first:mt-0">
+              {children}
+            </h1>
           ),
           h2: ({ children }) => (
-            <h2 className="mt-4 mb-2 text-base font-bold first:mt-0">{children}</h2>
+            <h2 className="mt-4 mb-2 text-base font-bold first:mt-0">
+              {children}
+            </h2>
           ),
           h3: ({ children }) => (
-            <h3 className="mt-3 mb-1.5 text-sm font-semibold first:mt-0">{children}</h3>
+            <h3 className="mt-3 mb-1.5 text-sm font-semibold first:mt-0">
+              {children}
+            </h3>
           ),
           h4: ({ children }) => (
-            <h4 className="mt-3 mb-1.5 text-sm font-semibold first:mt-0">{children}</h4>
+            <h4 className="mt-3 mb-1.5 text-sm font-semibold first:mt-0">
+              {children}
+            </h4>
           ),
           strong: ({ children }) => (
             <strong className="font-semibold text-white">{children}</strong>
@@ -172,7 +184,9 @@ function AssistantMarkdown({ content }: { content: string }) {
           ),
           table: ({ children }) => (
             <div className="my-3 overflow-x-auto">
-              <table className="w-full border-collapse text-xs">{children}</table>
+              <table className="w-full border-collapse text-xs">
+                {children}
+              </table>
             </div>
           ),
           th: ({ children }) => (
@@ -196,15 +210,51 @@ function AssistantMarkdown({ content }: { content: string }) {
 
 function SupportedLanguagesPage() {
   const languages = [
-    { name: "Java", extensions: ".java", detail: "Maven and Gradle dependency analysis" },
-    { name: "JavaScript", extensions: ".js, .jsx, .mjs, .cjs", detail: "Node.js and browser project intelligence" },
-    { name: "TypeScript", extensions: ".ts, .tsx, .mts, .cts", detail: "Symbols, interfaces, types and dependencies" },
-    { name: "Python", extensions: ".py", detail: "Requirements, pyproject, Pipfile and test commands" },
-    { name: "C#", extensions: ".cs, .csproj", detail: "PackageReference and .NET project analysis" },
-    { name: "PHP", extensions: ".php", detail: "Composer dependencies and PHP symbols" },
-    { name: "SQL", extensions: ".sql", detail: "Table, view and database structure detection" },
-    { name: "HTML", extensions: ".html, .htm", detail: "Markup and project structure analysis" },
-    { name: "CSS", extensions: ".css, .scss, .sass, .less", detail: "Style file detection and project analysis" },
+    {
+      name: "Java",
+      extensions: ".java",
+      detail: "Maven and Gradle dependency analysis",
+    },
+    {
+      name: "JavaScript",
+      extensions: ".js, .jsx, .mjs, .cjs",
+      detail: "Node.js and browser project intelligence",
+    },
+    {
+      name: "TypeScript",
+      extensions: ".ts, .tsx, .mts, .cts",
+      detail: "Symbols, interfaces, types and dependencies",
+    },
+    {
+      name: "Python",
+      extensions: ".py",
+      detail: "Requirements, pyproject, Pipfile and test commands",
+    },
+    {
+      name: "C#",
+      extensions: ".cs, .csproj",
+      detail: "PackageReference and .NET project analysis",
+    },
+    {
+      name: "PHP",
+      extensions: ".php",
+      detail: "Composer dependencies and PHP symbols",
+    },
+    {
+      name: "SQL",
+      extensions: ".sql",
+      detail: "Table, view and database structure detection",
+    },
+    {
+      name: "HTML",
+      extensions: ".html, .htm",
+      detail: "Markup and project structure analysis",
+    },
+    {
+      name: "CSS",
+      extensions: ".css, .scss, .sass, .less",
+      detail: "Style file detection and project analysis",
+    },
   ];
 
   const frameworks = [
@@ -228,10 +278,17 @@ function SupportedLanguagesPage() {
   return (
     <main className="landing min-h-screen">
       <header className="landing-nav sticky top-0 z-30 mx-auto flex max-w-7xl items-center justify-between border-b border-slate-800/80 bg-slate-950/95 px-6 py-5 backdrop-blur">
-        <AppLink href="/" className="inline-flex items-center" aria-label="Codevia AI home">
+        <AppLink
+          href="/"
+          className="inline-flex items-center"
+          aria-label="Codevia AI home"
+        >
           <BrandWordmark />
         </AppLink>
-        <nav className="flex items-center gap-3" aria-label="Supported technologies navigation">
+        <nav
+          className="flex items-center gap-3"
+          aria-label="Supported technologies navigation"
+        >
           <AppLink
             href="/"
             className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-indigo-400 hover:text-white"
@@ -250,20 +307,24 @@ function SupportedLanguagesPage() {
         </h1>
         <p className="mt-5 max-w-3xl leading-7 text-slate-300">
           Codevia AI detects languages, analyzes project structure, extracts
-          symbols, finds dependencies and provides shared build/test intelligence
-          through language adapters.
+          symbols, finds dependencies and provides shared build/test
+          intelligence through language adapters.
         </p>
 
         <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {languages.map((language) => (
             <article key={language.name} className="glass rounded-2xl p-6">
               <div className="flex items-start justify-between gap-3">
-                <h2 className="text-lg font-semibold text-white">{language.name}</h2>
+                <h2 className="text-lg font-semibold text-white">
+                  {language.name}
+                </h2>
                 <span className="rounded-md border border-indigo-400/20 bg-indigo-400/10 px-2 py-1 font-mono text-xs text-indigo-200">
                   {language.extensions}
                 </span>
               </div>
-              <p className="mt-3 text-sm leading-6 text-slate-400">{language.detail}</p>
+              <p className="mt-3 text-sm leading-6 text-slate-400">
+                {language.detail}
+              </p>
             </article>
           ))}
         </div>
@@ -291,112 +352,7 @@ function SupportedLanguagesPage() {
           >
             Try guest chat
           </AppLink>
-          <AppLink
-            href="/guide"
-            className="inline-flex justify-center rounded-xl border border-slate-700 px-5 py-3 font-medium text-slate-200 transition hover:border-slate-500 hover:text-white"
-          >
-            Read the user guide
-          </AppLink>
         </div>
-      </section>
-    </main>
-  );
-}
-
-// Public instructions remain available even when no user session exists.
-function UserGuide() {
-  const steps = [
-    {
-      number: "01",
-      title: "Sign in and create a chat",
-      description:
-        "Reading this guide is public. To save chat history, generate projects, or use knowledge features, sign in with GitHub, then select New chat.",
-    },
-    {
-      number: "02",
-      title: "Generate and review the project",
-      description:
-        "Everything runs from chat. Ask to generate a project to create the plan and code, or ask to modify or review the code. Project chat also answers questions and cites its knowledge sources.",
-    },
-    {
-      number: "03",
-      title: "Keep your chat history",
-      description:
-        "Every chat is listed in the Chat history sidebar while you are signed in. Rename, reopen, or delete a conversation at any time; signed-out visitors do not see any history.",
-    },
-    {
-      number: "04",
-      title: "Search project knowledge with RAG",
-      description:
-        "Open Knowledge Base in a chat to index saved project files, text documents, public HTTPS pages, or repositories available to your GitHub account. Project chat retrieves relevant passages and cites its sources.",
-    },
-  ];
-
-  return (
-    <main className="landing min-h-screen">
-      <header className="landing-nav sticky top-0 z-30 mx-auto flex max-w-7xl items-center justify-between border-b border-slate-800/80 bg-slate-950/95 px-6 py-5 backdrop-blur">
-        <AppLink
-          href="/"
-          className="inline-flex items-center"
-          aria-label="Codevia AI home"
-        >
-          <BrandWordmark />
-        </AppLink>
-        <AppLink
-          href="/"
-          className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-indigo-400 hover:text-white"
-        >
-          Back to home
-        </AppLink>
-      </header>
-
-      <section className="mx-auto max-w-4xl px-6 pb-20 pt-12">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-300">
-          Public user guide
-        </p>
-        <h1 className="mt-3 text-4xl font-bold tracking-tight text-white sm:text-5xl">
-          Get started with Codevia AI
-        </h1>
-        <p className="mt-5 max-w-3xl leading-7 text-slate-300">
-          GitHub sign-in is required only when you use the app to create or
-          manage projects, generate code, or access connected services.
-        </p>
-
-        <ol className="mt-10 space-y-4">
-          {steps.map((step) => (
-            <li key={step.number} className="glass rounded-2xl p-6 sm:p-7">
-              <div className="flex items-start gap-4">
-                <span className="rounded-lg border border-indigo-400/20 bg-indigo-400/10 px-2.5 py-1 font-mono text-sm font-semibold text-indigo-300">
-                  {step.number}
-                </span>
-                <div>
-                  <h2 className="text-lg font-semibold text-white">
-                    {step.title}
-                  </h2>
-                  <p className="mt-2 text-sm leading-6 text-slate-400">
-                    {step.description}
-                  </p>
-                </div>
-              </div>
-            </li>
-          ))}
-        </ol>
-
-        <div className="mt-8 rounded-xl border border-slate-800 bg-slate-900/50 p-5">
-          <h2 className="font-semibold text-white">Keeping your work safe</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-400">
-            Keep credentials and secret files private. AI providers and API
-            keys are managed by the platform administrator; your chats and
-            generated code stay in your Codevia account.
-          </p>
-        </div>
-
-        <AppLink
-          href="/"
-          className="mt-8 inline-flex rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white transition hover:bg-indigo-500"
-        >
-          Go to Codevia AI
-        </AppLink>
       </section>
     </main>
   );
@@ -409,8 +365,9 @@ function GuestChatPage() {
   const [guestBusy, setGuestBusy] = useState(false);
   const [guestError, setGuestError] = useState<string | null>(null);
   const [guestRetryNotice, setGuestRetryNotice] = useState<string | null>(null);
-  const [lastFailedGuestMessages, setLastFailedGuestMessages] =
-    useState<GuestChatMessage[] | null>(null);
+  const [lastFailedGuestMessages, setLastFailedGuestMessages] = useState<
+    GuestChatMessage[] | null
+  >(null);
   const guestBusyRef = useRef(false);
   const guestEndRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -418,13 +375,14 @@ function GuestChatPage() {
   }, [guestMessages, guestBusy]);
 
   async function sendGuestMessage(retryMessages?: GuestChatMessage[]) {
-    const question = retryMessages?.[retryMessages.length - 1]?.content ??
-      guestInput.trim();
+    const question =
+      retryMessages?.[retryMessages.length - 1]?.content ?? guestInput.trim();
     if (!question || guestBusyRef.current) return;
     guestBusyRef.current = true;
-    const nextMessages =
-      retryMessages ??
-      [...guestMessages.slice(-5), { role: "user", content: question }];
+    const nextMessages = retryMessages ?? [
+      ...guestMessages.slice(-5),
+      { role: "user", content: question },
+    ];
     if (!retryMessages) {
       setGuestMessages(nextMessages);
       setGuestInput("");
@@ -738,7 +696,10 @@ function Login({ returnTo }: { returnTo?: string } = {}) {
             href="/guest-chat"
             className="mt-6 inline-flex rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white transition hover:bg-indigo-500"
           >
-            Open guest chat <span className="ml-2" aria-hidden="true">→</span>
+            Open guest chat{" "}
+            <span className="ml-2" aria-hidden="true">
+              →
+            </span>
           </AppLink>
         </div>
       </section>
@@ -758,9 +719,9 @@ function Login({ returnTo }: { returnTo?: string } = {}) {
             </h3>
             <p className="mt-2 text-sm leading-6 text-slate-400">
               Everything runs from chat right inside your editor: generate
-              source, review code, analyze errors, create tests, and ask
-              project knowledge. Sign in with secure one-time browser pairing —
-              no API key is ever entered into VS Code.
+              source, review code, analyze errors, create tests, and ask project
+              knowledge. Sign in with secure one-time browser pairing — no API
+              key is ever entered into VS Code.
             </p>
           </div>
           <div className="flex shrink-0 flex-col gap-2 text-sm">
@@ -919,9 +880,7 @@ async function withTransientAiRetry<T>(
     onRetry(message);
     let cause: unknown = initialCause;
     for (let attempt = 1; attempt <= 2; attempt += 1) {
-      await new Promise((resolve) =>
-        window.setTimeout(resolve, 750 * attempt),
-      );
+      await new Promise((resolve) => window.setTimeout(resolve, 750 * attempt));
       try {
         return await request();
       } catch (retryCause) {
@@ -1070,12 +1029,18 @@ function App({ user }: { user: User }) {
   async function load() {
     const projectResponse = await api.projects();
     setProjects(projectResponse.projects);
-    if (!selected && !selectionRequestRef.current && projectResponse.projects[0]) {
+    if (
+      !selected &&
+      !selectionRequestRef.current &&
+      projectResponse.projects[0]
+    ) {
       const first = await api.project(projectResponse.projects[0].id);
       if (!selectionRequestRef.current) {
         setSelected(first.project);
         try {
-          const saved = localStorage.getItem(`codevia.chat.${first.project.id}`);
+          const saved = localStorage.getItem(
+            `codevia.chat.${first.project.id}`,
+          );
           setChatMessages(saved ? JSON.parse(saved) : []);
           chatMessagesRef.current = saved ? JSON.parse(saved) : [];
         } catch {
@@ -1300,14 +1265,22 @@ function App({ user }: { user: User }) {
         typeof workflow.id === "string" &&
         typeof workflow.name === "string" &&
         typeof workflow.description === "string"
-          ? [{ id: workflow.id, name: workflow.name, description: workflow.description }]
+          ? [
+              {
+                id: workflow.id,
+                name: workflow.name,
+                description: workflow.description,
+              },
+            ]
           : [],
       );
       setWorkflowTemplates(templates);
       setWorkflowMenuOpen(true);
     } catch (cause) {
       const message =
-        cause instanceof Error ? cause.message : "Could not load workflow templates";
+        cause instanceof Error
+          ? cause.message
+          : "Could not load workflow templates";
       showModal("error", "Could not load workflows", message);
     } finally {
       setWorkflowLoading(false);
@@ -1332,8 +1305,9 @@ function App({ user }: { user: User }) {
       });
       const summary = [
         `Workflow: ${input.name} — ${result.status}`,
-        ...result.state.steps.map((step) =>
-          `${step.stepId}: ${step.status}${step.error ? ` — ${step.error}` : ""}${step.output ? `\n${step.output.slice(0, 2000)}` : ""}`,
+        ...result.state.steps.map(
+          (step) =>
+            `${step.stepId}: ${step.status}${step.error ? ` — ${step.error}` : ""}${step.output ? `\n${step.output.slice(0, 2000)}` : ""}`,
         ),
       ].join("\n\n");
       setChatMessages((current) => [
@@ -1369,11 +1343,10 @@ function App({ user }: { user: User }) {
     chatBusyRef.current = true;
 
     const intent = detectChatIntent(question);
-    const nextMessages: ChatMessage[] =
-      retryRequest?.messages ?? [
-        ...chatMessagesRef.current.slice(-11),
-        { role: "user", content: question },
-      ];
+    const nextMessages: ChatMessage[] = retryRequest?.messages ?? [
+      ...chatMessagesRef.current.slice(-11),
+      { role: "user", content: question },
+    ];
     setChatMessages(nextMessages);
     chatMessagesRef.current = nextMessages;
     setChatInput("");
@@ -1573,11 +1546,15 @@ function App({ user }: { user: User }) {
           <div className="px-4 pb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
             Chat history
           </div>
-          <nav className="flex-1 space-y-1 overflow-auto px-2 pb-4" aria-label="Chat history">
+          <nav
+            className="flex-1 space-y-1 overflow-auto px-2 pb-4"
+            aria-label="Chat history"
+          >
             {projects.map((project) => {
               const isActive = selected?.id === project.id;
               const actionDisabled =
-                deletingProjectId !== null || removingImportedProjectId !== null;
+                deletingProjectId !== null ||
+                removingImportedProjectId !== null;
               return (
                 <div
                   key={project.id}
@@ -1650,7 +1627,8 @@ function App({ user }: { user: User }) {
                               : "text-emerald-300/80"
                         }`}
                       >
-                        {project.status === "READY" || project.status === "DRAFT"
+                        {project.status === "READY" ||
+                        project.status === "DRAFT"
                           ? ""
                           : project.status}
                       </span>
@@ -1693,7 +1671,9 @@ function App({ user }: { user: User }) {
                         className="rounded-md border border-slate-700 px-2 py-1 text-[11px] text-slate-400 transition hover:border-red-400 hover:text-red-300 disabled:opacity-50"
                         aria-label={`Delete ${project.name}`}
                       >
-                        {deletingProjectId === project.id ? "Deleting..." : "Delete"}
+                        {deletingProjectId === project.id
+                          ? "Deleting..."
+                          : "Delete"}
                       </button>
                     </div>
                   )}
@@ -1944,7 +1924,6 @@ function App({ user }: { user: User }) {
             </div>
           </form>
         </main>
-
       </div>
 
       <footer className="min-h-9 border-t border-slate-800 px-4 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-slate-500">
@@ -2057,28 +2036,61 @@ function AdminPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [adminTab, setAdminTab] = useState<
-    "users" | "rag" | "models" | "monitoring" | "skills" | "mcp" | "agents" | "workflows"
+    | "users"
+    | "rag"
+    | "models"
+    | "monitoring"
+    | "skills"
+    | "mcp"
+    | "agents"
+    | "workflows"
   >("users");
   const [search, setSearch] = useState("");
-  const [adminMonitoring, setAdminMonitoring] = useState<Record<string, unknown> | null>(null);
-  const [adminSkills, setAdminSkills] = useState<Array<Record<string, unknown>>>([]);
-  const [mcpServers, setMcpServers] = useState<Array<Record<string, unknown>>>([]);
+  const [adminMonitoring, setAdminMonitoring] = useState<Record<
+    string,
+    unknown
+  > | null>(null);
+  const [adminSkills, setAdminSkills] = useState<
+    Array<Record<string, unknown>>
+  >([]);
+  const [mcpServers, setMcpServers] = useState<Array<Record<string, unknown>>>(
+    [],
+  );
   const [mcpTools, setMcpTools] = useState<Array<Record<string, unknown>>>([]);
-  const [mcpExecutions, setMcpExecutions] = useState<Array<Record<string, unknown>>>([]);
-  const [mcpServerDraft, setMcpServerDraft] = useState({ name: "", endpoint: "", description: "" });
-  const [mcpToolPolicies, setMcpToolPolicies] = useState<Record<string, {
-    action: string;
-    enabled: boolean;
-    userAllowed: boolean;
-    userApproved: boolean;
-    adminAllowed: boolean;
-    adminApproved: boolean;
-  }>>({});
+  const [mcpExecutions, setMcpExecutions] = useState<
+    Array<Record<string, unknown>>
+  >([]);
+  const [mcpServerDraft, setMcpServerDraft] = useState({
+    name: "",
+    endpoint: "",
+    description: "",
+  });
+  const [mcpToolPolicies, setMcpToolPolicies] = useState<
+    Record<
+      string,
+      {
+        action: string;
+        enabled: boolean;
+        userAllowed: boolean;
+        userApproved: boolean;
+        adminAllowed: boolean;
+        adminApproved: boolean;
+      }
+    >
+  >({});
   const [agentRoles, setAgentRoles] = useState<string[]>([]);
-  const [agentRuns, setAgentRuns] = useState<Array<Record<string, unknown>>>([]);
-  const [workflowTemplates, setWorkflowTemplates] = useState<Array<Record<string, unknown>>>([]);
-  const [workflowRuns, setWorkflowRuns] = useState<Array<Record<string, unknown>>>([]);
-  const [allowedModels, setAllowedModels] = useState<Array<{ id: string; name?: string; approved?: boolean }>>([]);
+  const [agentRuns, setAgentRuns] = useState<Array<Record<string, unknown>>>(
+    [],
+  );
+  const [workflowTemplates, setWorkflowTemplates] = useState<
+    Array<Record<string, unknown>>
+  >([]);
+  const [workflowRuns, setWorkflowRuns] = useState<
+    Array<Record<string, unknown>>
+  >([]);
+  const [allowedModels, setAllowedModels] = useState<
+    Array<{ id: string; name?: string; approved?: boolean }>
+  >([]);
   const [newModelId, setNewModelId] = useState("");
   const [modelFreeConfirmed, setModelFreeConfirmed] = useState(false);
   const [skillDraft, setSkillDraft] = useState({
@@ -2110,32 +2122,44 @@ function AdminPage() {
 
   function setMcpServerData(servers: Array<Record<string, unknown>>) {
     setMcpServers(servers);
-    const tools = servers.flatMap((server): Array<Record<string, unknown>> =>
-      Array.isArray(server.tools)
-        ? (server.tools as Array<Record<string, unknown>>).map((tool) => ({
-            ...tool,
-            serverId: server.id,
-            serverName: server.name,
-            serverEnabled: server.enabled,
-          }))
-        : [],
+    const tools = servers.flatMap(
+      (server): Array<Record<string, unknown>> =>
+        Array.isArray(server.tools)
+          ? (server.tools as Array<Record<string, unknown>>).map((tool) => ({
+              ...tool,
+              serverId: server.id,
+              serverName: server.name,
+              serverEnabled: server.enabled,
+            }))
+          : [],
     );
     setMcpTools(tools);
-    setMcpToolPolicies(Object.fromEntries(tools.map((tool) => {
-      const permissions = Array.isArray(tool.permissions)
-        ? tool.permissions as Array<Record<string, unknown>>
-        : [];
-      const userPermission = permissions.find((item) => item.role === "USER");
-      const adminPermission = permissions.find((item) => item.role === "ADMIN");
-      return [String(tool.id), {
-        action: String(tool.action ?? "unclassified"),
-        enabled: tool.enabled === true,
-        userAllowed: userPermission?.allowed === true,
-        userApproved: userPermission?.approved === true,
-        adminAllowed: adminPermission?.allowed === true,
-        adminApproved: adminPermission?.approved === true,
-      }];
-    })));
+    setMcpToolPolicies(
+      Object.fromEntries(
+        tools.map((tool) => {
+          const permissions = Array.isArray(tool.permissions)
+            ? (tool.permissions as Array<Record<string, unknown>>)
+            : [];
+          const userPermission = permissions.find(
+            (item) => item.role === "USER",
+          );
+          const adminPermission = permissions.find(
+            (item) => item.role === "ADMIN",
+          );
+          return [
+            String(tool.id),
+            {
+              action: String(tool.action ?? "unclassified"),
+              enabled: tool.enabled === true,
+              userAllowed: userPermission?.allowed === true,
+              userApproved: userPermission?.approved === true,
+              adminAllowed: adminPermission?.allowed === true,
+              adminApproved: adminPermission?.approved === true,
+            },
+          ];
+        }),
+      ),
+    );
   }
 
   async function reloadMcp() {
@@ -2165,7 +2189,10 @@ function AdminPage() {
           const response = await api.adminSkills();
           if (!cancelled) setAdminSkills(response.skills);
         } else if (adminTab === "mcp") {
-          const [servers, executions] = await Promise.all([api.adminMcpServers(), api.mcpExecutions()]);
+          const [servers, executions] = await Promise.all([
+            api.adminMcpServers(),
+            api.mcpExecutions(),
+          ]);
           if (!cancelled) {
             setMcpServerData(servers.servers);
             setMcpExecutions(executions.executions);
@@ -2198,7 +2225,11 @@ function AdminPage() {
         }
       } catch (cause) {
         if (!cancelled) {
-          setErrorText(cause instanceof Error ? cause.message : "Could not load admin controls");
+          setErrorText(
+            cause instanceof Error
+              ? cause.message
+              : "Could not load admin controls",
+          );
         }
       }
     }
@@ -2258,7 +2289,9 @@ function AdminPage() {
       setModelFreeConfirmed(false);
       setErrorText(null);
     } catch (cause) {
-      setErrorText(cause instanceof Error ? cause.message : "Could not register model");
+      setErrorText(
+        cause instanceof Error ? cause.message : "Could not register model",
+      );
     } finally {
       setBusyId(null);
     }
@@ -2323,7 +2356,11 @@ function AdminPage() {
       await reloadMcp();
       setErrorText(null);
     } catch (cause) {
-      setErrorText(cause instanceof Error ? cause.message : "Could not register MCP server");
+      setErrorText(
+        cause instanceof Error
+          ? cause.message
+          : "Could not register MCP server",
+      );
     } finally {
       setSavingMcp(false);
     }
@@ -2336,7 +2373,9 @@ function AdminPage() {
       await reloadMcp();
       setErrorText(null);
     } catch (cause) {
-      setErrorText(cause instanceof Error ? cause.message : "Could not sync MCP tools");
+      setErrorText(
+        cause instanceof Error ? cause.message : "Could not sync MCP tools",
+      );
     } finally {
       setBusyId(null);
     }
@@ -2349,7 +2388,9 @@ function AdminPage() {
       await reloadMcp();
       setErrorText(null);
     } catch (cause) {
-      setErrorText(cause instanceof Error ? cause.message : "Could not update MCP server");
+      setErrorText(
+        cause instanceof Error ? cause.message : "Could not update MCP server",
+      );
     } finally {
       setBusyId(null);
     }
@@ -2357,21 +2398,34 @@ function AdminPage() {
 
   async function saveMcpToolPolicy(toolId: string) {
     const policy = mcpToolPolicies[toolId];
-    if (!policy || !["read", "write", "destructive"].includes(policy.action)) return;
+    if (!policy || !["read", "write", "destructive"].includes(policy.action))
+      return;
     setBusyId(`mcp-tool-${toolId}`);
     try {
       await api.adminUpdateMcpToolPolicy(toolId, {
         action: policy.action as "read" | "write" | "destructive",
         enabled: policy.enabled,
         permissions: [
-          { role: "USER", allowed: policy.userAllowed, approved: policy.userApproved },
-          { role: "ADMIN", allowed: policy.adminAllowed, approved: policy.adminApproved },
+          {
+            role: "USER",
+            allowed: policy.userAllowed,
+            approved: policy.userApproved,
+          },
+          {
+            role: "ADMIN",
+            allowed: policy.adminAllowed,
+            approved: policy.adminApproved,
+          },
         ],
       });
       await reloadMcp();
       setErrorText(null);
     } catch (cause) {
-      setErrorText(cause instanceof Error ? cause.message : "Could not update MCP tool policy");
+      setErrorText(
+        cause instanceof Error
+          ? cause.message
+          : "Could not update MCP tool policy",
+      );
     } finally {
       setBusyId(null);
     }
@@ -2405,21 +2459,25 @@ function AdminPage() {
       </header>
       <main className="max-w-6xl mx-auto px-6 py-6">
         <div className="mb-4 flex flex-wrap gap-2">
-          {([
-            ["users", "Users"],
-            ["rag", "RAG"],
-            ["models", "Models"],
-            ["monitoring", "Monitoring"],
-            ["skills", "Skills"],
-            ["mcp", "MCP"],
-            ["agents", "Agents"],
-            ["workflows", "Workflows"],
-          ] as const).map(([tab, label]) => (
+          {(
+            [
+              ["users", "Users"],
+              ["rag", "RAG"],
+              ["models", "Models"],
+              ["monitoring", "Monitoring"],
+              ["skills", "Skills"],
+              ["mcp", "MCP"],
+              ["agents", "Agents"],
+              ["workflows", "Workflows"],
+            ] as const
+          ).map(([tab, label]) => (
             <button
               key={tab}
-              className={adminTab === tab
-                ? "rounded border border-indigo-500/60 bg-indigo-950/40 px-3 py-1.5 text-sm"
-                : "rounded border border-slate-700 px-3 py-1.5 text-sm hover:bg-slate-800"}
+              className={
+                adminTab === tab
+                  ? "rounded border border-indigo-500/60 bg-indigo-950/40 px-3 py-1.5 text-sm"
+                  : "rounded border border-slate-700 px-3 py-1.5 text-sm hover:bg-slate-800"
+              }
               onClick={() => setAdminTab(tab)}
             >
               {label}
@@ -2430,14 +2488,26 @@ function AdminPage() {
           <AdminRagPanel />
         ) : adminTab === "models" ? (
           <section className="space-y-4">
-            {errorText && <p role="alert" className="rounded border border-red-800 px-4 py-3 text-sm text-red-200">{errorText}</p>}
+            {errorText && (
+              <p
+                role="alert"
+                className="rounded border border-red-800 px-4 py-3 text-sm text-red-200"
+              >
+                {errorText}
+              </p>
+            )}
             <div className="rounded border border-slate-800 p-4">
               <h2 className="font-semibold">Approved OpenRouter models</h2>
               <p className="mt-1 text-sm text-slate-400">
-                Add a model only after verifying its permanent free tier and zero input and output prices in OpenRouter. Approvals are saved in the database.
+                Add a model only after verifying its permanent free tier and
+                zero input and output prices in OpenRouter. Approvals are saved
+                in the database.
               </p>
             </div>
-            <form onSubmit={registerModel} className="space-y-3 rounded border border-slate-800 p-4">
+            <form
+              onSubmit={registerModel}
+              className="space-y-3 rounded border border-slate-800 p-4"
+            >
               <label className="block text-sm">
                 OpenRouter model ID
                 <input
@@ -2452,42 +2522,73 @@ function AdminPage() {
                 <input
                   type="checkbox"
                   checked={modelFreeConfirmed}
-                  onChange={(event) => setModelFreeConfirmed(event.target.checked)}
+                  onChange={(event) =>
+                    setModelFreeConfirmed(event.target.checked)
+                  }
                   className="mt-1"
                 />
-                I verified this model is permanently free and both input and output prices are $0.
+                I verified this model is permanently free and both input and
+                output prices are $0.
               </label>
               <button
                 type="submit"
-                disabled={!newModelId.trim() || !modelFreeConfirmed || busyId === "model"}
+                disabled={
+                  !newModelId.trim() ||
+                  !modelFreeConfirmed ||
+                  busyId === "model"
+                }
                 className="rounded bg-indigo-600 px-4 py-2 text-sm font-medium disabled:opacity-50"
               >
                 {busyId === "model" ? "Saving..." : "Approve model"}
               </button>
             </form>
             {allowedModels.map((model) => (
-              <article key={model.id} className="rounded border border-slate-800 bg-slate-900/40 p-4">
-                <div className="font-mono text-sm text-indigo-300">{model.id}</div>
-                {model.name && <div className="mt-1 text-xs text-slate-400">{model.name}</div>}
+              <article
+                key={model.id}
+                className="rounded border border-slate-800 bg-slate-900/40 p-4"
+              >
+                <div className="font-mono text-sm text-indigo-300">
+                  {model.id}
+                </div>
+                {model.name && (
+                  <div className="mt-1 text-xs text-slate-400">
+                    {model.name}
+                  </div>
+                )}
               </article>
             ))}
             {!allowedModels.length && (
-              <p className="text-sm text-slate-400">No approved models are currently registered.</p>
+              <p className="text-sm text-slate-400">
+                No approved models are currently registered.
+              </p>
             )}
           </section>
         ) : adminTab === "monitoring" ? (
           <section className="space-y-4">
-            {errorText && <p className="rounded border border-red-800 px-4 py-3 text-sm text-red-200">{errorText}</p>}
+            {errorText && (
+              <p className="rounded border border-red-800 px-4 py-3 text-sm text-red-200">
+                {errorText}
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-8">
               {[
                 ["Status", adminMonitoring?.status ?? "Loading"],
                 ["Window", adminMonitoring?.window ?? "24h"],
-                ["AI requests", adminMonitoring?.aiRequests24h ?? "Unavailable"],
+                [
+                  "AI requests",
+                  adminMonitoring?.aiRequests24h ?? "Unavailable",
+                ],
                 ["AI errors", adminMonitoring?.aiErrors24h ?? "Unavailable"],
-                ["Workflow runs", adminMonitoring?.workflowRuns ?? "Unavailable"],
+                [
+                  "Workflow runs",
+                  adminMonitoring?.workflowRuns ?? "Unavailable",
+                ],
                 ["Memories", adminMonitoring?.memories ?? "Unavailable"],
                 ["Tokens (24h)", adminMonitoring?.tokens24h ?? "Unavailable"],
-                ["Embedding items (24h)", adminMonitoring?.embeddingItems24h ?? "Unavailable"],
+                [
+                  "Embedding items (24h)",
+                  adminMonitoring?.embeddingItems24h ?? "Unavailable",
+                ],
               ].map(([label, value]) => (
                 <StatCard
                   key={String(label)}
@@ -2502,90 +2603,239 @@ function AdminPage() {
             </div>
             {adminMonitoring?.status === "degraded" && (
               <p className="rounded border border-amber-800 bg-amber-950/30 px-4 py-3 text-sm text-amber-200">
-                Some monitoring data is unavailable or AI errors were detected. Review the warnings and provider configuration.
+                Some monitoring data is unavailable or AI errors were detected.
+                Review the warnings and provider configuration.
               </p>
             )}
             {Array.isArray(adminMonitoring?.warnings) &&
               (adminMonitoring.warnings as string[]).map((warning) => (
-                <p key={warning} className="rounded border border-amber-800 bg-amber-950/30 px-4 py-3 text-sm text-amber-200">
+                <p
+                  key={warning}
+                  className="rounded border border-amber-800 bg-amber-950/30 px-4 py-3 text-sm text-amber-200"
+                >
                   {warning}
                 </p>
               ))}
             {Array.isArray(adminMonitoring?.providerHealth) && (
               <div className="rounded border border-slate-800 p-4">
                 <h2 className="mb-3 font-semibold">Latest provider health</h2>
-                {(adminMonitoring.providerHealth as Array<Record<string, unknown>>).map((provider) => (
-                  <div key={String(provider.provider)} className="flex justify-between gap-3 border-t border-slate-800 py-2 text-sm">
+                {(
+                  adminMonitoring.providerHealth as Array<
+                    Record<string, unknown>
+                  >
+                ).map((provider) => (
+                  <div
+                    key={String(provider.provider)}
+                    className="flex justify-between gap-3 border-t border-slate-800 py-2 text-sm"
+                  >
                     <span>{String(provider.provider)}</span>
-                    <span className={provider.status === "healthy" ? "text-emerald-300" : "text-amber-300"}>
-                      {String(provider.status)}{typeof provider.latencyMs === "number" ? ` · ${provider.latencyMs} ms` : ""}
+                    <span
+                      className={
+                        provider.status === "healthy"
+                          ? "text-emerald-300"
+                          : "text-amber-300"
+                      }
+                    >
+                      {String(provider.status)}
+                      {typeof provider.latencyMs === "number"
+                        ? ` · ${provider.latencyMs} ms`
+                        : ""}
                     </span>
                   </div>
                 ))}
                 {!adminMonitoring.providerHealth.length && (
-                  <p className="text-sm text-slate-400">No provider requests have been recorded yet.</p>
+                  <p className="text-sm text-slate-400">
+                    No provider requests have been recorded yet.
+                  </p>
                 )}
               </div>
             )}
           </section>
         ) : adminTab === "skills" ? (
           <section className="space-y-3">
-            {errorText && <p role="alert" className="rounded border border-red-800 px-4 py-3 text-sm text-red-200">{errorText}</p>}
-            <form onSubmit={registerSkill} className="grid gap-3 rounded border border-slate-800 p-4 md:grid-cols-2">
+            {errorText && (
+              <p
+                role="alert"
+                className="rounded border border-red-800 px-4 py-3 text-sm text-red-200"
+              >
+                {errorText}
+              </p>
+            )}
+            <form
+              onSubmit={registerSkill}
+              className="grid gap-3 rounded border border-slate-800 p-4 md:grid-cols-2"
+            >
               <h2 className="font-semibold md:col-span-2">Register a skill</h2>
-              <label className="text-sm">ID
-                <input required value={skillDraft.id} onChange={(event) => setSkillDraft({ ...skillDraft, id: event.target.value })} placeholder="my-custom-skill" className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2" />
+              <label className="text-sm">
+                ID
+                <input
+                  required
+                  value={skillDraft.id}
+                  onChange={(event) =>
+                    setSkillDraft({ ...skillDraft, id: event.target.value })
+                  }
+                  placeholder="my-custom-skill"
+                  className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"
+                />
               </label>
-              <label className="text-sm">Name
-                <input required value={skillDraft.name} onChange={(event) => setSkillDraft({ ...skillDraft, name: event.target.value })} className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2" />
+              <label className="text-sm">
+                Name
+                <input
+                  required
+                  value={skillDraft.name}
+                  onChange={(event) =>
+                    setSkillDraft({ ...skillDraft, name: event.target.value })
+                  }
+                  className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"
+                />
               </label>
-              <label className="text-sm">Category
-                <select value={skillDraft.category} onChange={(event) => setSkillDraft({ ...skillDraft, category: event.target.value })} className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2">
+              <label className="text-sm">
+                Category
+                <select
+                  value={skillDraft.category}
+                  onChange={(event) =>
+                    setSkillDraft({
+                      ...skillDraft,
+                      category: event.target.value,
+                    })
+                  }
+                  className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"
+                >
                   <option value="universal">Universal</option>
                   <option value="language">Language</option>
                   <option value="framework">Framework</option>
                 </select>
               </label>
-              <label className="text-sm">Description
-                <input required value={skillDraft.description} onChange={(event) => setSkillDraft({ ...skillDraft, description: event.target.value })} className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2" />
+              <label className="text-sm">
+                Description
+                <input
+                  required
+                  value={skillDraft.description}
+                  onChange={(event) =>
+                    setSkillDraft({
+                      ...skillDraft,
+                      description: event.target.value,
+                    })
+                  }
+                  className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"
+                />
               </label>
-              <label className="text-sm md:col-span-2">Instructions
-                <textarea required rows={3} value={skillDraft.instructions} onChange={(event) => setSkillDraft({ ...skillDraft, instructions: event.target.value })} className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2" />
+              <label className="text-sm md:col-span-2">
+                Instructions
+                <textarea
+                  required
+                  rows={3}
+                  value={skillDraft.instructions}
+                  onChange={(event) =>
+                    setSkillDraft({
+                      ...skillDraft,
+                      instructions: event.target.value,
+                    })
+                  }
+                  className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"
+                />
               </label>
-              <label className="text-sm">Permissions (comma-separated)
-                <input value={skillDraft.permissions} onChange={(event) => setSkillDraft({ ...skillDraft, permissions: event.target.value })} placeholder="project.read" className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2" />
+              <label className="text-sm">
+                Permissions (comma-separated)
+                <input
+                  value={skillDraft.permissions}
+                  onChange={(event) =>
+                    setSkillDraft({
+                      ...skillDraft,
+                      permissions: event.target.value,
+                    })
+                  }
+                  placeholder="project.read"
+                  className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2"
+                />
               </label>
-              <label className="text-sm">Input JSON Schema
-                <textarea rows={3} value={skillDraft.inputSchema} onChange={(event) => setSkillDraft({ ...skillDraft, inputSchema: event.target.value })} className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs" />
+              <label className="text-sm">
+                Input JSON Schema
+                <textarea
+                  rows={3}
+                  value={skillDraft.inputSchema}
+                  onChange={(event) =>
+                    setSkillDraft({
+                      ...skillDraft,
+                      inputSchema: event.target.value,
+                    })
+                  }
+                  className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs"
+                />
               </label>
-              <label className="text-sm">Output JSON Schema
-                <textarea rows={3} value={skillDraft.outputSchema} onChange={(event) => setSkillDraft({ ...skillDraft, outputSchema: event.target.value })} className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs" />
+              <label className="text-sm">
+                Output JSON Schema
+                <textarea
+                  rows={3}
+                  value={skillDraft.outputSchema}
+                  onChange={(event) =>
+                    setSkillDraft({
+                      ...skillDraft,
+                      outputSchema: event.target.value,
+                    })
+                  }
+                  className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs"
+                />
               </label>
-              <button type="submit" disabled={savingSkill} className="w-fit rounded bg-indigo-600 px-4 py-2 text-sm font-medium disabled:opacity-50">
+              <button
+                type="submit"
+                disabled={savingSkill}
+                className="w-fit rounded bg-indigo-600 px-4 py-2 text-sm font-medium disabled:opacity-50"
+              >
                 {savingSkill ? "Saving..." : "Register skill"}
               </button>
             </form>
             {adminSkills.map((skill) => (
-              <article key={String(skill.id)} className="rounded border border-slate-800 bg-slate-900/40 p-4">
+              <article
+                key={String(skill.id)}
+                className="rounded border border-slate-800 bg-slate-900/40 p-4"
+              >
                 <h2 className="font-medium">{String(skill.name)}</h2>
-                <p className="mt-1 text-xs text-slate-400">{String(skill.description ?? "")}</p>
-                <p className="mt-2 font-mono text-xs text-indigo-300">{String(skill.id)} · v{String(skill.version ?? 1)}</p>
+                <p className="mt-1 text-xs text-slate-400">
+                  {String(skill.description ?? "")}
+                </p>
+                <p className="mt-2 font-mono text-xs text-indigo-300">
+                  {String(skill.id)} · v{String(skill.version ?? 1)}
+                </p>
               </article>
             ))}
-            {!adminSkills.length && <p className="text-sm text-slate-400">No published skills are registered.</p>}
+            {!adminSkills.length && (
+              <p className="text-sm text-slate-400">
+                No published skills are registered.
+              </p>
+            )}
           </section>
         ) : adminTab === "mcp" ? (
           <section className="space-y-4">
-            {errorText && <p role="alert" className="rounded border border-red-800 px-4 py-3 text-sm text-red-200">{errorText}</p>}
-            <form onSubmit={registerMcpServer} className="grid gap-3 rounded border border-slate-800 p-4 md:grid-cols-2">
-              <h2 className="font-semibold md:col-span-2">Register streamable HTTP MCP server</h2>
+            {errorText && (
+              <p
+                role="alert"
+                className="rounded border border-red-800 px-4 py-3 text-sm text-red-200"
+              >
+                {errorText}
+              </p>
+            )}
+            <form
+              onSubmit={registerMcpServer}
+              className="grid gap-3 rounded border border-slate-800 p-4 md:grid-cols-2"
+            >
+              <h2 className="font-semibold md:col-span-2">
+                Register streamable HTTP MCP server
+              </h2>
               <p className="text-xs text-slate-400 md:col-span-2">
-                Use a public HTTPS endpoint. Discovered tools stay disabled until an administrator classifies them and grants role permissions.
+                Use a public HTTPS endpoint. Discovered tools stay disabled
+                until an administrator classifies them and grants role
+                permissions.
               </p>
               <input
                 required
                 value={mcpServerDraft.name}
-                onChange={(event) => setMcpServerDraft({ ...mcpServerDraft, name: event.target.value })}
+                onChange={(event) =>
+                  setMcpServerDraft({
+                    ...mcpServerDraft,
+                    name: event.target.value,
+                  })
+                }
                 placeholder="server-name"
                 maxLength={64}
                 className="rounded border border-slate-700 bg-slate-900 px-3 py-2 text-sm"
@@ -2594,39 +2844,67 @@ function AdminPage() {
                 required
                 type="url"
                 value={mcpServerDraft.endpoint}
-                onChange={(event) => setMcpServerDraft({ ...mcpServerDraft, endpoint: event.target.value })}
+                onChange={(event) =>
+                  setMcpServerDraft({
+                    ...mcpServerDraft,
+                    endpoint: event.target.value,
+                  })
+                }
                 placeholder="https://mcp.example.com/api"
                 maxLength={2048}
                 className="rounded border border-slate-700 bg-slate-900 px-3 py-2 text-sm"
               />
               <input
                 value={mcpServerDraft.description}
-                onChange={(event) => setMcpServerDraft({ ...mcpServerDraft, description: event.target.value })}
+                onChange={(event) =>
+                  setMcpServerDraft({
+                    ...mcpServerDraft,
+                    description: event.target.value,
+                  })
+                }
                 placeholder="Description (optional)"
                 maxLength={500}
                 className="rounded border border-slate-700 bg-slate-900 px-3 py-2 text-sm md:col-span-2"
               />
-              <button type="submit" disabled={savingMcp} className="w-fit rounded bg-indigo-600 px-4 py-2 text-sm disabled:opacity-50">
+              <button
+                type="submit"
+                disabled={savingMcp}
+                className="w-fit rounded bg-indigo-600 px-4 py-2 text-sm disabled:opacity-50"
+              >
                 {savingMcp ? "Connecting..." : "Connect and discover tools"}
               </button>
             </form>
 
             {mcpServers.map((server) => {
-              const serverTools = mcpTools.filter((tool) => tool.serverId === server.id);
+              const serverTools = mcpTools.filter(
+                (tool) => tool.serverId === server.id,
+              );
               return (
-                <article key={String(server.id)} className="space-y-3 rounded border border-slate-800 p-4">
+                <article
+                  key={String(server.id)}
+                  className="space-y-3 rounded border border-slate-800 p-4"
+                >
                   <header className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h2 className="font-semibold">{String(server.name)}</h2>
-                      <p className="text-xs text-slate-400">{String(server.endpoint ?? "")}</p>
+                      <p className="text-xs text-slate-400">
+                        {String(server.endpoint ?? "")}
+                      </p>
                     </div>
                     <div className="flex items-center gap-3">
                       <label className="flex items-center gap-2 text-xs">
                         <input
                           type="checkbox"
                           checked={server.enabled === true}
-                          disabled={busyId === `mcp-server-${String(server.id)}`}
-                          onChange={(event) => void setMcpServerEnabled(String(server.id), event.target.checked)}
+                          disabled={
+                            busyId === `mcp-server-${String(server.id)}`
+                          }
+                          onChange={(event) =>
+                            void setMcpServerEnabled(
+                              String(server.id),
+                              event.target.checked,
+                            )
+                          }
                         />
                         Server enabled
                       </label>
@@ -2636,11 +2914,17 @@ function AdminPage() {
                         onClick={() => void syncMcpServer(String(server.id))}
                         className="rounded border border-slate-700 px-3 py-1.5 text-xs disabled:opacity-50"
                       >
-                        {busyId === `mcp-sync-${String(server.id)}` ? "Syncing..." : "Sync tools"}
+                        {busyId === `mcp-sync-${String(server.id)}`
+                          ? "Syncing..."
+                          : "Sync tools"}
                       </button>
                     </div>
                   </header>
-                  {!serverTools.length && <p className="text-xs text-slate-500">No tools discovered.</p>}
+                  {!serverTools.length && (
+                    <p className="text-xs text-slate-500">
+                      No tools discovered.
+                    </p>
+                  )}
                   {serverTools.map((tool) => {
                     const policy = mcpToolPolicies[String(tool.id)];
                     if (!policy) return null;
@@ -2650,19 +2934,30 @@ function AdminPage() {
                         [String(tool.id)]: { ...policy, ...patch },
                       }));
                     return (
-                      <div key={String(tool.id)} className="grid gap-3 rounded border border-slate-800 bg-slate-900/40 p-3 md:grid-cols-2">
+                      <div
+                        key={String(tool.id)}
+                        className="grid gap-3 rounded border border-slate-800 bg-slate-900/40 p-3 md:grid-cols-2"
+                      >
                         <div className="md:col-span-2">
-                          <div className="font-mono text-sm">{String(tool.name)}</div>
-                          <p className="text-xs text-slate-400">{String(tool.description ?? "")}</p>
+                          <div className="font-mono text-sm">
+                            {String(tool.name)}
+                          </div>
+                          <p className="text-xs text-slate-400">
+                            {String(tool.description ?? "")}
+                          </p>
                         </div>
                         <label className="text-xs">
                           Risk class
                           <select
                             value={policy.action}
-                            onChange={(event) => setPolicy({ action: event.target.value })}
+                            onChange={(event) =>
+                              setPolicy({ action: event.target.value })
+                            }
                             className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5"
                           >
-                            <option value="unclassified">Unclassified (blocked)</option>
+                            <option value="unclassified">
+                              Unclassified (blocked)
+                            </option>
                             <option value="read">Read</option>
                             <option value="write">Write</option>
                             <option value="destructive">Destructive</option>
@@ -2673,20 +2968,31 @@ function AdminPage() {
                             type="checkbox"
                             checked={policy.enabled}
                             disabled={policy.action === "unclassified"}
-                            onChange={(event) => setPolicy({ enabled: event.target.checked })}
+                            onChange={(event) =>
+                              setPolicy({ enabled: event.target.checked })
+                            }
                           />
                           Tool enabled
                         </label>
                         {(["USER", "ADMIN"] as const).map((role) => {
-                          const allowedKey = role === "USER" ? "userAllowed" : "adminAllowed";
-                          const approvedKey = role === "USER" ? "userApproved" : "adminApproved";
+                          const allowedKey =
+                            role === "USER" ? "userAllowed" : "adminAllowed";
+                          const approvedKey =
+                            role === "USER" ? "userApproved" : "adminApproved";
                           return (
-                            <div key={role} className="flex flex-wrap gap-4 text-xs">
+                            <div
+                              key={role}
+                              className="flex flex-wrap gap-4 text-xs"
+                            >
                               <label className="flex items-center gap-2">
                                 <input
                                   type="checkbox"
                                   checked={policy[allowedKey]}
-                                  onChange={(event) => setPolicy({ [allowedKey]: event.target.checked })}
+                                  onChange={(event) =>
+                                    setPolicy({
+                                      [allowedKey]: event.target.checked,
+                                    })
+                                  }
                                 />
                                 Allow {role}
                               </label>
@@ -2694,8 +3000,15 @@ function AdminPage() {
                                 <input
                                   type="checkbox"
                                   checked={policy[approvedKey]}
-                                  disabled={!policy[allowedKey] || policy.action !== "destructive"}
-                                  onChange={(event) => setPolicy({ [approvedKey]: event.target.checked })}
+                                  disabled={
+                                    !policy[allowedKey] ||
+                                    policy.action !== "destructive"
+                                  }
+                                  onChange={(event) =>
+                                    setPolicy({
+                                      [approvedKey]: event.target.checked,
+                                    })
+                                  }
                                 />
                                 Pre-authorize {role}
                               </label>
@@ -2704,8 +3017,13 @@ function AdminPage() {
                         })}
                         <button
                           type="button"
-                          disabled={policy.action === "unclassified" || busyId === `mcp-tool-${String(tool.id)}`}
-                          onClick={() => void saveMcpToolPolicy(String(tool.id))}
+                          disabled={
+                            policy.action === "unclassified" ||
+                            busyId === `mcp-tool-${String(tool.id)}`
+                          }
+                          onClick={() =>
+                            void saveMcpToolPolicy(String(tool.id))
+                          }
                           className="w-fit rounded bg-indigo-700 px-3 py-1.5 text-xs disabled:opacity-50"
                         >
                           Save tool policy
@@ -2720,11 +3038,28 @@ function AdminPage() {
             <div className="rounded border border-slate-800 p-4">
               <h2 className="mb-3 font-semibold">Execution audit</h2>
               {mcpExecutions.map((execution) => (
-                <div key={String(execution.id)} className="border-t border-slate-800 py-3 text-xs">
-                  {String((execution.server as Record<string, unknown> | undefined)?.name ?? "server")} / {String((execution.tool as Record<string, unknown> | undefined)?.name ?? "tool")} · {String(execution.status)} · approval {execution.approved ? "recorded" : "not recorded"}
+                <div
+                  key={String(execution.id)}
+                  className="border-t border-slate-800 py-3 text-xs"
+                >
+                  {String(
+                    (execution.server as Record<string, unknown> | undefined)
+                      ?.name ?? "server",
+                  )}{" "}
+                  /{" "}
+                  {String(
+                    (execution.tool as Record<string, unknown> | undefined)
+                      ?.name ?? "tool",
+                  )}{" "}
+                  · {String(execution.status)} · approval{" "}
+                  {execution.approved ? "recorded" : "not recorded"}
                 </div>
               ))}
-              {!mcpExecutions.length && <p className="text-sm text-slate-400">No MCP executions recorded.</p>}
+              {!mcpExecutions.length && (
+                <p className="text-sm text-slate-400">
+                  No MCP executions recorded.
+                </p>
+              )}
             </div>
           </section>
         ) : adminTab === "agents" ? (
@@ -2732,188 +3067,229 @@ function AdminPage() {
             <div className="rounded border border-slate-800 p-4">
               <h2 className="mb-3 font-semibold">Agent roles</h2>
               <div className="flex flex-wrap gap-2">
-                {agentRoles.map((role) => <span key={role} className="rounded-full border border-slate-700 px-3 py-1 text-xs">{role}</span>)}
+                {agentRoles.map((role) => (
+                  <span
+                    key={role}
+                    className="rounded-full border border-slate-700 px-3 py-1 text-xs"
+                  >
+                    {role}
+                  </span>
+                ))}
               </div>
             </div>
             <div className="rounded border border-slate-800 p-4">
               <h2 className="mb-3 font-semibold">Recent runs</h2>
               {agentRuns.map((run) => (
-                <div key={String(run.id)} className="border-t border-slate-800 py-3 text-xs">
+                <div
+                  key={String(run.id)}
+                  className="border-t border-slate-800 py-3 text-xs"
+                >
                   {String(run.role)} · {String(run.status)}
                 </div>
               ))}
-              {!agentRuns.length && <p className="text-sm text-slate-400">No agent runs recorded.</p>}
+              {!agentRuns.length && (
+                <p className="text-sm text-slate-400">
+                  No agent runs recorded.
+                </p>
+              )}
             </div>
           </section>
         ) : adminTab === "workflows" ? (
           <section className="grid gap-4 lg:grid-cols-2">
-            {errorText && <p role="alert" className="rounded border border-amber-800 px-4 py-3 text-sm text-amber-200 lg:col-span-2">{errorText}</p>}
+            {errorText && (
+              <p
+                role="alert"
+                className="rounded border border-amber-800 px-4 py-3 text-sm text-amber-200 lg:col-span-2"
+              >
+                {errorText}
+              </p>
+            )}
             <div className="rounded border border-slate-800 p-4">
               <h2 className="mb-3 font-semibold">Templates</h2>
               {workflowTemplates.map((workflow) => (
-                <div key={String(workflow.id)} className="border-t border-slate-800 py-3">
-                  <div className="text-sm font-medium">{String(workflow.name)}</div>
-                  <div className="text-xs text-slate-400">{String(workflow.description ?? "")}</div>
+                <div
+                  key={String(workflow.id)}
+                  className="border-t border-slate-800 py-3"
+                >
+                  <div className="text-sm font-medium">
+                    {String(workflow.name)}
+                  </div>
+                  <div className="text-xs text-slate-400">
+                    {String(workflow.description ?? "")}
+                  </div>
                 </div>
               ))}
             </div>
             <div className="rounded border border-slate-800 p-4">
               <h2 className="mb-3 font-semibold">Recent runs</h2>
               {workflowRuns.map((run) => (
-                <div key={String(run.id)} className="border-t border-slate-800 py-3 text-xs">
+                <div
+                  key={String(run.id)}
+                  className="border-t border-slate-800 py-3 text-xs"
+                >
                   {String(run.workflowId)} · {String(run.status)}
                 </div>
               ))}
-              {!workflowRuns.length && <p className="text-sm text-slate-400">No workflow runs recorded.</p>}
+              {!workflowRuns.length && (
+                <p className="text-sm text-slate-400">
+                  No workflow runs recorded.
+                </p>
+              )}
             </div>
           </section>
         ) : (
-        <>
-        {errorText && (
-          <div
-            role="alert"
-            className="mb-4 rounded border border-red-800 bg-red-950/60 px-4 py-2 text-sm text-red-200"
-          >
-            {errorText}
-          </div>
-        )}
-        {stats && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-            <StatCard label="Users" value={stats.users} />
-            <StatCard label="Projects" value={stats.projects} />
-            <StatCard label="AI requests" value={stats.aiRequests} />
-            <StatCard label="Active sessions" value={stats.activeSessions} />
-          </div>
-        )}
-        <input
-          className="mb-4 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2 text-sm"
-          placeholder="Search by username, name, email or role…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <div className="overflow-x-auto rounded border border-slate-800">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-900 text-left text-xs uppercase tracking-wide text-slate-400">
-              <tr>
-                <th className="px-3 py-2">User</th>
-                <th className="px-3 py-2">Role</th>
-                <th className="px-3 py-2">Status</th>
-                <th className="px-3 py-2">Projects</th>
-                <th className="px-3 py-2">Last seen</th>
-                <th className="px-3 py-2">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((item) => {
-                const self = item.id === actingUserId;
-                const busy = busyId === item.id;
-                return (
-                  <tr
-                    key={item.id}
-                    className="border-t border-slate-800 align-middle"
-                  >
-                    <td className="px-3 py-2">
-                      <div className="flex items-center gap-2">
-                        {item.avatarUrl && (
-                          <img
-                            src={item.avatarUrl}
-                            alt=""
-                            className="h-7 w-7 rounded-full"
-                          />
-                        )}
-                        <div>
-                          <div className="font-medium">
-                            {item.githubUsername
-                              ? `@${item.githubUsername}`
-                              : (item.githubName ?? item.id)}
-                            {self && (
-                              <span className="ml-2 text-xs text-slate-400">
-                                (you)
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-xs text-slate-400">
-                            {item.email ?? "no email"}
-                          </div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-3 py-2">
-                      <span
-                        className={
-                          item.role === "ADMIN"
-                            ? "rounded bg-indigo-900/70 px-2 py-0.5 text-xs"
-                            : "rounded bg-slate-800 px-2 py-0.5 text-xs"
-                        }
-                      >
-                        {item.role}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2">
-                      <span
-                        className={
-                          item.isBlocked ? "text-red-300" : "text-emerald-300"
-                        }
-                      >
-                        {item.isBlocked ? "Blocked" : "Active"}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2">{item.projectCount}</td>
-                    <td className="px-3 py-2 text-xs text-slate-400">
-                      {item.lastSeenAt
-                        ? new Date(item.lastSeenAt).toLocaleString()
-                        : "never"}
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          disabled={busy || self}
-                          className="rounded border border-slate-700 px-2 py-1 text-xs hover:bg-slate-800 disabled:opacity-40"
-                          onClick={() =>
-                            update(item.id, {
-                              role: item.role === "ADMIN" ? "USER" : "ADMIN",
-                            })
-                          }
-                        >
-                          {item.role === "ADMIN"
-                            ? "Revoke admin"
-                            : "Make admin"}
-                        </button>
-                        <button
-                          disabled={busy || self}
-                          className="rounded border border-slate-700 px-2 py-1 text-xs hover:bg-slate-800 disabled:opacity-40"
-                          onClick={() =>
-                            update(item.id, { isBlocked: !item.isBlocked })
-                          }
-                        >
-                          {item.isBlocked ? "Unblock" : "Block"}
-                        </button>
-                        <button
-                          disabled={busy || self}
-                          className="rounded border border-red-800 px-2 py-1 text-xs text-red-300 hover:bg-red-950 disabled:opacity-40"
-                          onClick={() => remove(item)}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </td>
+          <>
+            {errorText && (
+              <div
+                role="alert"
+                className="mb-4 rounded border border-red-800 bg-red-950/60 px-4 py-2 text-sm text-red-200"
+              >
+                {errorText}
+              </div>
+            )}
+            {stats && (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+                <StatCard label="Users" value={stats.users} />
+                <StatCard label="Projects" value={stats.projects} />
+                <StatCard label="AI requests" value={stats.aiRequests} />
+                <StatCard
+                  label="Active sessions"
+                  value={stats.activeSessions}
+                />
+              </div>
+            )}
+            <input
+              className="mb-4 w-full rounded border border-slate-700 bg-slate-900 px-3 py-2 text-sm"
+              placeholder="Search by username, name, email or role…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <div className="overflow-x-auto rounded border border-slate-800">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-900 text-left text-xs uppercase tracking-wide text-slate-400">
+                  <tr>
+                    <th className="px-3 py-2">User</th>
+                    <th className="px-3 py-2">Role</th>
+                    <th className="px-3 py-2">Status</th>
+                    <th className="px-3 py-2">Projects</th>
+                    <th className="px-3 py-2">Last seen</th>
+                    <th className="px-3 py-2">Actions</th>
                   </tr>
-                );
-              })}
-              {!filtered.length && (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="px-3 py-6 text-center text-slate-400"
-                  >
-                    No users match this search.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-              </>
+                </thead>
+                <tbody>
+                  {filtered.map((item) => {
+                    const self = item.id === actingUserId;
+                    const busy = busyId === item.id;
+                    return (
+                      <tr
+                        key={item.id}
+                        className="border-t border-slate-800 align-middle"
+                      >
+                        <td className="px-3 py-2">
+                          <div className="flex items-center gap-2">
+                            {item.avatarUrl && (
+                              <img
+                                src={item.avatarUrl}
+                                alt=""
+                                className="h-7 w-7 rounded-full"
+                              />
+                            )}
+                            <div>
+                              <div className="font-medium">
+                                {item.githubUsername
+                                  ? `@${item.githubUsername}`
+                                  : (item.githubName ?? item.id)}
+                                {self && (
+                                  <span className="ml-2 text-xs text-slate-400">
+                                    (you)
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-xs text-slate-400">
+                                {item.email ?? "no email"}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-3 py-2">
+                          <span
+                            className={
+                              item.role === "ADMIN"
+                                ? "rounded bg-indigo-900/70 px-2 py-0.5 text-xs"
+                                : "rounded bg-slate-800 px-2 py-0.5 text-xs"
+                            }
+                          >
+                            {item.role}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2">
+                          <span
+                            className={
+                              item.isBlocked
+                                ? "text-red-300"
+                                : "text-emerald-300"
+                            }
+                          >
+                            {item.isBlocked ? "Blocked" : "Active"}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2">{item.projectCount}</td>
+                        <td className="px-3 py-2 text-xs text-slate-400">
+                          {item.lastSeenAt
+                            ? new Date(item.lastSeenAt).toLocaleString()
+                            : "never"}
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              disabled={busy || self}
+                              className="rounded border border-slate-700 px-2 py-1 text-xs hover:bg-slate-800 disabled:opacity-40"
+                              onClick={() =>
+                                update(item.id, {
+                                  role:
+                                    item.role === "ADMIN" ? "USER" : "ADMIN",
+                                })
+                              }
+                            >
+                              {item.role === "ADMIN"
+                                ? "Revoke admin"
+                                : "Make admin"}
+                            </button>
+                            <button
+                              disabled={busy || self}
+                              className="rounded border border-slate-700 px-2 py-1 text-xs hover:bg-slate-800 disabled:opacity-40"
+                              onClick={() =>
+                                update(item.id, { isBlocked: !item.isBlocked })
+                              }
+                            >
+                              {item.isBlocked ? "Unblock" : "Block"}
+                            </button>
+                            <button
+                              disabled={busy || self}
+                              className="rounded border border-red-800 px-2 py-1 text-xs text-red-300 hover:bg-red-950 disabled:opacity-40"
+                              onClick={() => remove(item)}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {!filtered.length && (
+                    <tr>
+                      <td
+                        colSpan={6}
+                        className="px-3 py-6 text-center text-slate-400"
+                      >
+                        No users match this search.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </main>
     </div>
@@ -2984,7 +3360,9 @@ function ExtensionPairing({ code }: { code: string }) {
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-400/10 text-3xl text-emerald-300">
             ✓
           </div>
-          <h1 className="mt-5 text-xl font-semibold">Authentication successful</h1>
+          <h1 className="mt-5 text-xl font-semibold">
+            Authentication successful
+          </h1>
           <p className="mt-2 text-sm leading-6 text-slate-400">
             VS Code is now connected to your Codevia AI account. You can close
             this tab and return to VS Code.
@@ -3098,7 +3476,6 @@ function Root() {
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [isPublicGuide, isLanguagesPage, isGuestChatPage]);
-  if (isPublicGuide) return <UserGuide />;
   if (isLanguagesPage) return <SupportedLanguagesPage />;
   if (isGuestChatPage) return <GuestChatPage />;
   if (pathname === "/connect" && !pairingCode) return <RedirectHome />;
