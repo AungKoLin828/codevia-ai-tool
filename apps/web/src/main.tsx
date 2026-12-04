@@ -277,7 +277,7 @@ function SupportedLanguagesPage() {
 
   return (
     <main className="landing min-h-screen">
-      <header className="landing-nav sticky top-0 z-30 mx-auto flex max-w-7xl items-center justify-between border-b border-slate-800/80 bg-slate-950/95 px-6 py-5 backdrop-blur">
+      <header className="landing-nav sticky top-0 z-30 mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 backdrop-blur sm:px-6 sm:py-4">
         <AppLink
           href="/"
           className="inline-flex items-center"
@@ -289,10 +289,7 @@ function SupportedLanguagesPage() {
           className="flex items-center gap-3"
           aria-label="Supported technologies navigation"
         >
-          <AppLink
-            href="/"
-            className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-indigo-400 hover:text-white"
-          >
+          <AppLink href="/" className="landing-nav-link">
             Back to home
           </AppLink>
         </nav>
@@ -354,6 +351,8 @@ function SupportedLanguagesPage() {
           </AppLink>
         </div>
       </section>
+
+      <PublicFooter />
     </main>
   );
 }
@@ -420,7 +419,7 @@ function GuestChatPage() {
 
   return (
     <main className="landing min-h-screen">
-      <header className="landing-nav sticky top-0 z-30 mx-auto flex max-w-7xl items-center justify-between border-b border-slate-800/80 bg-slate-950/95 px-6 py-5 backdrop-blur">
+      <header className="landing-nav sticky top-0 z-30 mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 backdrop-blur sm:px-6 sm:py-4">
         <AppLink
           href="/"
           className="inline-flex items-center"
@@ -428,10 +427,7 @@ function GuestChatPage() {
         >
           <BrandWordmark />
         </AppLink>
-        <AppLink
-          href="/"
-          className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-indigo-400 hover:text-white"
-        >
+        <AppLink href="/" className="landing-nav-link">
           Back to home
         </AppLink>
       </header>
@@ -547,7 +543,38 @@ function GuestChatPage() {
           )}
         </section>
       </section>
+
+      <PublicFooter />
     </main>
+  );
+}
+
+// Shared public-page footer. One component keeps the home, languages, and
+// guest-chat pages visually consistent instead of repeating the markup.
+function PublicFooter() {
+  return (
+    <footer className="border-t border-slate-800/80">
+      <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <span>
+          Codevia AI · Your projects stay yours.{" "}
+          <AppLink
+            href="/guest-chat"
+            className="text-indigo-300 transition hover:text-indigo-200"
+          >
+            Guest chat
+          </AppLink>{" "}
+          <AppLink
+            href="/languages"
+            className="ml-2 text-indigo-300 transition hover:text-indigo-200"
+          >
+            Languages
+          </AppLink>
+        </span>
+        <span>
+          © {new Date().getFullYear()} Aung Ko Lin. All rights reserved.
+        </span>
+      </div>
+    </footer>
   );
 }
 
@@ -600,7 +627,7 @@ function Login({ returnTo }: { returnTo?: string } = {}) {
     // overflow-x-clip instead of overflow-hidden: a hidden/scroll ancestor
     // creates a new clipping context that breaks position: sticky on the header.
     <main className="landing min-h-screen overflow-x-clip">
-      <header className="landing-nav sticky top-0 z-30 mx-auto flex max-w-7xl items-center justify-between border-b border-slate-800/80 bg-slate-950/95 px-6 py-5 backdrop-blur">
+      <header className="landing-nav sticky top-0 z-30 mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 backdrop-blur sm:px-6 sm:py-4">
         <AppLink
           href="/"
           className="inline-flex items-center"
@@ -608,16 +635,16 @@ function Login({ returnTo }: { returnTo?: string } = {}) {
         >
           <BrandWordmark />
         </AppLink>
-        <nav className="flex items-center gap-3" aria-label="Public navigation">
-          <AppLink
-            href="/languages"
-            className="px-2 py-2 text-sm font-medium text-slate-300 transition hover:text-white"
-          >
+        <nav
+          className="flex flex-wrap items-center justify-end gap-2 sm:gap-3"
+          aria-label="Public navigation"
+        >
+          <AppLink href="/languages" className="landing-nav-link">
             Languages
           </AppLink>
           <AppLink
             href="/guest-chat"
-            className="px-2 py-2 text-sm font-medium text-indigo-300 transition hover:text-indigo-200"
+            className="landing-nav-link landing-nav-link-accent"
           >
             Try guest chat
           </AppLink>
@@ -625,7 +652,7 @@ function Login({ returnTo }: { returnTo?: string } = {}) {
             onClick={startGitHubLogin}
             disabled={signingIn}
             aria-busy={signingIn}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-indigo-400 hover:text-white disabled:cursor-wait disabled:opacity-75"
+            className="inline-flex items-center gap-2 rounded-[0.625rem] border border-indigo-400/60 bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-indigo-950/40 transition hover:bg-indigo-500 disabled:cursor-wait disabled:opacity-75"
           >
             {signingIn && (
               <span className="api-loading-spinner" aria-hidden="true" />
@@ -799,22 +826,7 @@ function Login({ returnTo }: { returnTo?: string } = {}) {
         </div>
       </section>
 
-      <footer className="border-t border-slate-800/80">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-6 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-          <span>
-            Codevia AI · Your projects stay yours.{" "}
-            <AppLink
-              href="/guest-chat"
-              className="ml-2 text-indigo-300 hover:text-indigo-200"
-            >
-              Guest chat
-            </AppLink>
-          </span>
-          <span>
-            © {new Date().getFullYear()} Aung Ko Lin. All rights reserved.
-          </span>
-        </div>
-      </footer>
+      <PublicFooter />
     </main>
   );
 }

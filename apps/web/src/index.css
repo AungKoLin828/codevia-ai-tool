@@ -118,6 +118,46 @@ button {
     #070b14;
 }
 
+/* Fixed public-page header: indigo-tinted dark background, subtle bottom
+   glow, and consistent pill styling for the menu items. */
+.landing-nav {
+  background: linear-gradient(
+    90deg,
+    rgba(30, 27, 75, 0.95) 0%,
+    rgba(15, 20, 40, 0.97) 45%,
+    rgba(30, 27, 75, 0.95) 100%
+  );
+  border-bottom: 1px solid rgba(99, 102, 241, 0.25);
+  box-shadow: 0 6px 24px -12px rgba(79, 70, 229, 0.45);
+}
+
+.landing-nav-link {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 0.625rem;
+  background: rgba(99, 102, 241, 0.08);
+  padding: 0.5rem 0.9rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgb(203 213 225);
+  transition:
+    color 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+.landing-nav-link:hover {
+  border-color: rgba(129, 140, 248, 0.7);
+  background: rgba(99, 102, 241, 0.18);
+  color: #fff;
+}
+.landing-nav-link-accent {
+  color: rgb(165 180 252);
+}
+.landing-nav-link-accent:hover {
+  color: rgb(199 210 254);
+}
+
 /* Display the transparent logo at a compact size without cropping its edges. */
 .brand-logo {
   display: inline-flex;
