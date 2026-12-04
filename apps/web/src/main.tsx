@@ -597,7 +597,9 @@ function Login({ returnTo }: { returnTo?: string } = {}) {
   ];
 
   return (
-    <main className="landing min-h-screen overflow-hidden">
+    // overflow-x-clip instead of overflow-hidden: a hidden/scroll ancestor
+    // creates a new clipping context that breaks position: sticky on the header.
+    <main className="landing min-h-screen overflow-x-clip">
       <header className="landing-nav sticky top-0 z-30 mx-auto flex max-w-7xl items-center justify-between border-b border-slate-800/80 bg-slate-950/95 px-6 py-5 backdrop-blur">
         <AppLink
           href="/"
