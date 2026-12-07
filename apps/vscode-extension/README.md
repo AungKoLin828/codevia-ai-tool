@@ -2,7 +2,7 @@
 
 Codevia AI adds a custom chat panel and coding commands to VS Code. Requests to create a new project from chat use the project-generation workflow and copy the generated files into your open workspace. If no workspace is open, VS Code asks you to choose a local destination folder. You review the file list and confirm before files are written; existing files are skipped unless you explicitly choose to overwrite them.
 
-The extension connects to the hosted Codevia AI backend by default and does not add or require an AI-provider API key inside the extension. It can keep separate sign-ins for both the hosted server and your local development server; after sign-in, that backend becomes active, chat opens automatically, and the sign-in screen closes. Use **Codevia AI: Select Backend** to switch between signed-in backends. The Local Agent is not required for the extension to save generated files to a folder on your PC.
+The extension connects to the hosted Codevia AI backend by default. In chat settings, you can configure your own provider API key and choose a free OpenRouter model; the key is sent to the selected Codevia backend and stored encrypted there, not saved locally by the extension. Provider API endpoints are managed internally and are not displayed for OpenRouter. The extension can keep separate sign-ins for both the hosted server and your local development server; after sign-in, that backend becomes active, chat opens automatically, and the sign-in screen closes. Use **Codevia AI: Select Backend** to switch between signed-in backends. The Local Agent is not required for the extension to save generated files to a folder on your PC.
 
 The Marketplace extension ID is `CodeviaAI.codevia-ai`. Publishing requires access to a VS Code Marketplace publisher named `CodeviaAI`.
 
@@ -33,7 +33,7 @@ Do not use the Vite-only `http://localhost:5173` URL unless your local setup als
 1. Keep `Netlify Backend Url` set to your deployed site URL.
 2. Run **Codevia AI: Sign In to Hosted Backend** and complete GitHub sign-in in the browser. This makes the hosted backend active and opens chat.
 
-You can sign in to both backends once and switch between them without signing in again. The extension stores their sessions, selected projects, and provider choices separately. **Codevia AI: Sign In (Choose Backend)** asks which server to connect to, then makes it active after successful sign-in. The direct local and hosted sign-in commands are also available. No AI provider API key is configured or stored by this extension; each selected backend must have an AI provider configured for your account.
+You can sign in to both backends once and switch between them without signing in again. The extension stores their sessions, selected projects, and provider choices separately. **Codevia AI: Sign In (Choose Backend)** asks which server to connect to, then makes it active after successful sign-in. The direct local and hosted sign-in commands are also available. Provider settings, including your API key, are configured per selected backend from chat settings; keys are encrypted at rest by that backend and are not stored locally by the extension.
 
 ## How the connection works
 
@@ -45,7 +45,7 @@ The extension uses existing routes from the Codevia AI application:
 - `POST /api/assistant/chat` — send general chat prompts.
 - `POST /api/projects/:projectId/generate` and the project run/artifact routes — generate project files and retrieve the saved artifact before copying files to your selected local folder.
 
-It does **not** call a new `/api/vscode/assistant` endpoint. AI provider credentials remain managed by your existing Codevia AI account/backend. Your account must have an AI provider configured; if no provider is configured, the backend will report that error.
+It does **not** call a new `/api/vscode/assistant` endpoint. AI provider credentials are managed by the selected Codevia AI backend. Configure a provider and your own API key in chat settings if needed; the backend encrypts and stores the key for your account.
 
 ## Requirements
 
@@ -54,7 +54,7 @@ It does **not** call a new `/api/vscode/assistant` endpoint. AI provider credent
 - An account on the selected local or hosted Codevia AI site.
 - A GitHub account on the selected backend.
 - At least one Codevia AI project, or permission to create one.
-- An AI provider configured for your account in the existing Codevia AI web app.
+- An AI provider configured for your account in the selected backend, either in extension chat settings or the Codevia AI web app.
 - A writable local folder to use as the project destination. Open it in VS Code first, or select one when prompted.
 
 ## Build and install on Windows
@@ -144,7 +144,7 @@ Run **Codevia AI: Sign In (Choose Backend)** and complete browser pairing for th
 
 ### `AI provider is not configured`
 
-Open the Codevia AI web app, configure a provider for your account using the web app's existing settings, and retry. No provider key should be entered into VS Code.
+Open chat's **AI provider & API key** settings, enter your provider key, choose a model, and save. For OpenRouter, free models are listed for selection. The key is stored encrypted by the selected backend.
 
 ### `Project not found` or `Forbidden`
 
@@ -166,7 +166,7 @@ Fix reported TypeScript errors before packaging. Use the filename actually produ
 
 ## Privacy and security
 
-- No AI-provider API key is bundled or requested by the extension.
+- No AI-provider API key is bundled. Keys entered in chat settings are sent to the selected Codevia backend and encrypted at rest there; they are not stored locally by the extension.
 - The session token is stored using VS Code SecretStorage. Treat it as a password.
 - Source code and prompts sent through chat are processed by the Codevia AI backend and configured AI provider. Do not send confidential code unless permitted by your organization and provider policy.
 - The extension skips common secret/config files and generated/dependency folders when scanning workspaces, but you should inspect included context before sending it.
