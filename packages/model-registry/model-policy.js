@@ -6,12 +6,11 @@
  */
 /** Admin-maintained catalog of permanently free, verified models. */
 const APPROVED_FREE_MODELS = new Set([
-    // Verified free OpenRouter models (documented permanent :free variants).
-    "meta-llama/llama-3.3-70b-instruct:free",
-    "deepseek/deepseek-chat-v3-0324:free",
-    "qwen/qwen-2.5-72b-instruct:free",
-    "google/gemini-2.0-flash-exp:free",
-    "mistralai/mistral-7b-instruct:free",
+    // Verified free OpenRouter models (documented permanent :free variants with
+    // live endpoints and zero prompt/completion pricing, re-checked 2026-12).
+    "meta/muse-ember-1.1:free",
+    "google/gemma-4-31b-it:free",
+    "nvidia/nemotron-3.5-lightning:free",
 ]);
 export function approvedFreeModelIds() {
     return [...APPROVED_FREE_MODELS, ...runtimeApproved];

@@ -357,8 +357,7 @@ async function resolveProviderConfig(provider, userId) {
     }
     const model = saved?.model ||
         (provider === "OPENROUTER"
-            ? process.env.OPENROUTER_MODEL ||
-                "meta-llama/llama-3.3-70b-instruct:free"
+            ? process.env.OPENROUTER_MODEL || "meta/muse-ember-1.1:free"
             : provider === "OPENAI"
                 ? "gpt-4o-mini"
                 : undefined);

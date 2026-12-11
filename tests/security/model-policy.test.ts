@@ -9,11 +9,11 @@ import {
 
 test("approved free models are allowed", () => {
   const decision = evaluateModelPolicy({
-    id: "meta-llama/llama-3.3-70b-instruct:free",
+    id: "meta/muse-ember-1.1:free",
     provider: "OPENROUTER",
   });
   assert.equal(decision.eligibility, "approved");
-  assert.equal(isModelAllowed({ id: "deepseek/deepseek-chat-v3-0324:free", provider: "OPENROUTER" }), true);
+  assert.equal(isModelAllowed({ id: "google/gemma-4-31b-it:free", provider: "OPENROUTER" }), true);
 });
 
 test("a :free suffix alone does not prove eligibility", () => {
@@ -26,7 +26,7 @@ test("a :free suffix alone does not prove eligibility", () => {
 
 test("a model approved for OpenRouter cannot be used with another provider", () => {
   const decision = evaluateModelPolicy({
-    id: "meta-llama/llama-3.3-70b-instruct:free",
+    id: "meta/muse-ember-1.1:free",
     provider: "OPENAI",
   });
   assert.equal(decision.eligibility, "blocked-unapproved");
@@ -61,10 +61,10 @@ test("admin approval makes a new model eligible", () => {
 
 test("allowedModels filters to approved only", () => {
   const models = allowedModels([
-    { id: "meta-llama/llama-3.3-70b-instruct:free", provider: "OPENROUTER" },
+    { id: "meta/muse-ember-1.1:free", provider: "OPENROUTER" },
     { id: "openai/gpt-4o-mini", provider: "OPENROUTER" },
     { id: "not-approved/model", provider: "OPENROUTER" },
   ]);
   assert.equal(models.length, 1);
-  assert.equal(models[0].id, "meta-llama/llama-3.3-70b-instruct:free");
+  assert.equal(models[0].id, "meta/muse-ember-1.1:free");
 });
