@@ -1904,8 +1904,13 @@ ${code.trim()}`
             message.includes("not configured") ||
             message.includes("disabled in your AI provider settings") ||
             message.includes("Unsupported AI provider") ||
-            message.startsWith("Chat ")) {
-            return error(message, 400);
+            message.startsWith("Chat ") ||
+            message.includes("request failed with HTTP") ||
+            message.includes("request could not reach") ||
+            message.includes("response was interrupted") ||
+            message.includes("returned an invalid response") ||
+            message.includes("empty chat response")) {
+            return error(message, message.includes("request failed with HTTP") ? 502 : 400);
         }
         console.error("API request failed", {
             requestId,
