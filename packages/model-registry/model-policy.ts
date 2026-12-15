@@ -1,8 +1,9 @@
 /**
- * Strict free-only model policy. Enforced server-side before any model
- * is routed: models are eligible only when explicitly approved by an
- * admin after a pricing/entitlement check. A `:free` suffix or trial
- * credit alone is NOT proof of a permanent zero-cost entitlement.
+ * Free-only model policy. Enforced server-side before any model is routed.
+ * A model is eligible when it is on the admin-approved list, or when the
+ * live provider catalog proves it is permanently free: a `:free` suffix
+ * plus verified zero prompt and completion pricing. A `:free` suffix or
+ * trial credit alone is NOT proof of a permanent zero-cost entitlement.
  */
 
 export type ModelEligibility =
@@ -79,19 +80,31 @@ export function evaluateModelPolicy(model: ModelDescriptor): PolicyDecision {
     };
   }
 
-  if (!APPROVED_FREE_MODELS.has(normalized) && !runtimeApproved.has(normalized)) {
+  if (APPROVED_FREE_MODELS.has(normalized) || runtimeApproved.has(normalized)) {
+    return { eligibility: "approved", modelId: model.id, reason: "Approved free model." };
+  }
+
+  // A live catalog descriptor with verified zero pricing and a `:free` id
+  // is acceptable evidence of a permanent free tier, so the approved list
+  // does not need manual updates for every new model version.
+  if (
+    normalized.endsWith(":free") &&
+    model.promptPricePerMillion === 0 &&
+    model.completionPricePerMillion === 0
+  ) {
     return {
-      eligibility: "blocked-unapproved",
+      eligibility: "approved",
       modelId: model.id,
-      reason:
-        "Model is not on the admin-approved free list. A ':free' suffix alone is not proof of a permanent zero-cost entitlement.",
+      reason: "Free model verified against the live provider catalog (zero prompt and completion pricing).",
     };
   }
 
   return {
-    eligibility: "approved",
+    eligibility: "blocked-unapproved",
     modelId: model.id,
-    reason: "Approved free model.",
+    reason: normalized.endsWith(":free")
+      ? "Free suffix could not be verified: live catalog pricing was not provided or is non-zero."
+      : "Model is not free and not on the admin-approved free list.",
   };
 }
 

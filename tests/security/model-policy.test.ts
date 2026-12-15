@@ -24,6 +24,39 @@ test("a :free suffix alone does not prove eligibility", () => {
   assert.equal(decision.eligibility, "blocked-unapproved");
 });
 
+test("a :free model with verified zero pricing is eligible without approval", () => {
+  const decision = evaluateModelPolicy({
+    id: "qwen/qwen3-coder:free",
+    provider: "OPENROUTER",
+    promptPricePerMillion: 0,
+    completionPricePerMillion: 0,
+  });
+  assert.equal(decision.eligibility, "approved");
+});
+
+test("missing pricing evidence keeps a :free model blocked", () => {
+  const decision = evaluateModelPolicy({
+    id: "vendor/unverified:free",
+    provider: "OPENROUTER",
+    promptPricePerMillion: 0,
+  });
+  assert.equal(decision.eligibility, "blocked-unapproved");
+  assert.equal(
+    isModelAllowed({ id: "vendor/unverified:free", provider: "OPENROUTER" }),
+    false,
+  );
+});
+
+test("verified-free models stay blocked for other providers", () => {
+  const decision = evaluateModelPolicy({
+    id: "qwen/qwen3-coder:free",
+    provider: "CUSTOM",
+    promptPricePerMillion: 0,
+    completionPricePerMillion: 0,
+  });
+  assert.equal(decision.eligibility, "blocked-unapproved");
+});
+
 test("a model approved for OpenRouter cannot be used with another provider", () => {
   const decision = evaluateModelPolicy({
     id: "meta/muse-ember-1.1:free",
@@ -62,9 +95,13 @@ test("admin approval makes a new model eligible", () => {
 test("allowedModels filters to approved only", () => {
   const models = allowedModels([
     { id: "meta/muse-ember-1.1:free", provider: "OPENROUTER" },
+    { id: "qwen/qwen3-coder:free", provider: "OPENROUTER", promptPricePerMillion: 0, completionPricePerMillion: 0 },
     { id: "openai/gpt-4o-mini", provider: "OPENROUTER" },
     { id: "not-approved/model", provider: "OPENROUTER" },
   ]);
-  assert.equal(models.length, 1);
-  assert.equal(models[0].id, "meta/muse-ember-1.1:free");
+  const ids = models.map((model) => model.id);
+  assert.ok(ids.includes("meta/muse-ember-1.1:free"));
+  assert.ok(ids.includes("qwen/qwen3-coder:free"));
+  assert.ok(!ids.includes("openai/gpt-4o-mini"));
+  assert.ok(!ids.includes("not-approved/model"));
 });

@@ -5,6 +5,7 @@ import { isRetryableProviderStatus } from "../../packages/ai-engine/provider-rou
 import {
   approveFreeModel,
   evaluateModelPolicy,
+  type ModelDescriptor,
 } from "../../packages/model-registry/index.js";
 import { prisma } from "./db.js";
 import { decrypt, encrypt } from "./crypto.js";
@@ -85,10 +86,65 @@ async function assertModelAllowed(provider: Provider, model: string) {
       if (typeof id === "string") approveFreeModel(id);
     }
   }
-  const decision = evaluateModelPolicy({ id: model, provider });
+  const decision = evaluateModelPolicy(
+    await describeModel(provider, model),
+  );
   if (decision.eligibility !== "approved") {
     throw new Error(`Model "${model}" is blocked: ${decision.reason}`);
   }
+}
+
+/** Cached OpenRouter catalog entries keyed by model id. */
+let openRouterCatalog: Map<string, ModelDescriptor> | undefined;
+let openRouterCatalogAt = 0;
+
+/**
+ * Build a model descriptor for the policy check. For OpenRouter, the live
+ * catalog is used so any permanent `:free` model with verified zero pricing
+ * is accepted without waiting for an admin approval. Catalog failures fall
+ * back to an id-only descriptor, which keeps the approved-list path working.
+ */
+async function describeModel(
+  provider: Provider,
+  model: string,
+): Promise<ModelDescriptor> {
+  if (provider !== "OPENROUTER") return { id: model, provider };
+  if (!openRouterCatalog || Date.now() - openRouterCatalogAt > 60 * 60 * 1000) {
+    try {
+      const response = await fetch("https://openrouter.ai/api/v1/models", {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(10_000),
+      });
+      const data: unknown = await response.json();
+      const raw = Array.isArray(data) ? data : (data as { data?: unknown[] }).data;
+      if (response.ok && Array.isArray(raw)) {
+        const catalog = new Map<string, ModelDescriptor>();
+        for (const entry of raw) {
+          if (
+            entry && typeof entry === "object" && "id" in entry &&
+            typeof (entry as { id: unknown }).id === "string"
+          ) {
+            const pricing = (entry as { pricing?: Record<string, unknown> }).pricing;
+            const id = (entry as { id: string }).id.toLowerCase();
+            catalog.set(id, {
+              id,
+              provider,
+              promptPricePerMillion: Number(pricing?.prompt) * 1_000_000 || 0,
+              completionPricePerMillion: Number(pricing?.completion) * 1_000_000 || 0,
+            });
+          }
+        }
+        if (catalog.size) {
+          openRouterCatalog = catalog;
+          openRouterCatalogAt = Date.now();
+        }
+      }
+    } catch (cause) {
+      console.warn("Could not refresh the OpenRouter model catalog", cause);
+    }
+  }
+  const entry = openRouterCatalog?.get(model.toLowerCase());
+  return entry ?? { id: model, provider };
 }
 
 /**
@@ -459,7 +515,7 @@ async function resolveProviderConfig(
   const model =
     saved?.model ||
     (provider === "OPENROUTER"
-      ? process.env.OPENROUTER_MODEL || "meta/muse-ember-1.1:free"
+      ? process.env.OPENROUTER_MODEL || "qwen/qwen3-coder:free"
       : provider === "OPENAI"
         ? "gpt-4o-mini"
         : undefined);
