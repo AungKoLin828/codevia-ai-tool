@@ -147,6 +147,53 @@ async function describeModel(
   return entry ?? { id: model, provider };
 }
 
+/** Coding-signal ranking for choosing the default free OpenRouter model. */
+const DEFAULT_MODEL_HINTS = [
+  "coder",
+  "code",
+  "deepseek",
+  "qwen",
+  "llama",
+  "gemma",
+  "mistral",
+];
+
+/** Known-stable free coding models, used only when the catalog is unreachable. */
+const FALLBACK_FREE_MODELS = [
+  "qwen/qwen3-coder:free",
+  "deepseek/deepseek-chat-v3.1:free",
+  "meta-llama/llama-3.3-70b-instruct:free",
+];
+
+/**
+ * Pick the default OpenRouter model from the live catalog: the first free
+ * coding-capable model, so chat keeps working as model versions rotate.
+ * The catalog may not be loaded yet on the very first call; a cheap direct
+ * refresh is attempted before giving up.
+ */
+async function defaultOpenRouterModel(
+  provider: Provider,
+): Promise<string | undefined> {
+  if (provider !== "OPENROUTER") return undefined;
+  if (!openRouterCatalog) await describeModel(provider, "__probe__");
+  const free = [...(openRouterCatalog?.values() ?? [])].filter(
+    (entry) =>
+      entry.id.endsWith(":free") &&
+      entry.promptPricePerMillion === 0 &&
+      entry.completionPricePerMillion === 0,
+  );
+  if (!free.length) return undefined;
+  free.sort((a, b) => {
+    const rank = (id: string) => {
+      const lower = id.toLowerCase();
+      const hint = DEFAULT_MODEL_HINTS.findIndex((value) => lower.includes(value));
+      return hint === -1 ? DEFAULT_MODEL_HINTS.length : hint;
+    };
+    return rank(a.id) - rank(b.id) || a.id.localeCompare(b.id);
+  });
+  return free[0]?.id ?? FALLBACK_FREE_MODELS[0];
+}
+
 /**
  * Resolve the provider to use for a request. When no provider was supplied,
  * the admin-controlled default from GlobalSettings is used, falling back to
@@ -512,13 +559,12 @@ async function resolveProviderConfig(
       `${providerLabel(provider)} is not configured. Add an API key in AI provider settings.`,
     );
   }
-  const model =
+  const resolved =
     saved?.model ||
-    (provider === "OPENROUTER"
-      ? process.env.OPENROUTER_MODEL || "qwen/qwen3-coder:free"
-      : provider === "OPENAI"
-        ? "gpt-4o-mini"
-        : undefined);
+    (provider === "OPENROUTER" ? process.env.OPENROUTER_MODEL : undefined) ||
+    (await defaultOpenRouterModel(provider));
+  const model = resolved ||
+    (provider === "OPENAI" ? "gpt-4o-mini" : undefined);
   if (!model) throw new Error("Enter a model name in AI provider settings.");
   await assertModelAllowed(provider, model);
   const baseUrl =
