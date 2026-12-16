@@ -524,15 +524,24 @@ export async function chatWithProject(
     .join("\n\n");
 
   const ragConfig = await getEffectiveRagSettings("chat");
-  const { results: citations } = ragConfig.enabled
-    ? await searchKnowledge(
-        projectId,
-        userId,
-        messages[messages.length - 1].content,
-        provider,
-        ragConfig,
-      )
-    : { results: [] };
+  let citations: RagCitation[] = [];
+  if (ragConfig.enabled) {
+    try {
+      citations = (
+        await searchKnowledge(
+          projectId,
+          userId,
+          messages[messages.length - 1].content,
+          provider,
+          ragConfig,
+        )
+      ).results;
+    } catch (cause) {
+      // Knowledge retrieval must never take down chat: answer without
+      // citations when the embedding provider or index is unavailable.
+      console.warn("Project knowledge search failed; answering without citations", cause);
+    }
+  }
   const knowledgeContext = citations
     .map(
       (citation, index) =>

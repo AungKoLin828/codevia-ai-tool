@@ -77,7 +77,15 @@ function isProvider(value: unknown): value is Provider {
 }
 
 /** Load persisted admin approvals and reject models before sending a request. */
-async function assertModelAllowed(provider: Provider, model: string) {
+async function assertModelAllowed(
+  provider: Provider,
+  model: string,
+  purpose: "chat" | "embedding" = "chat",
+) {
+  // Embedding models are infrastructure, not chat model versions: the
+  // free-model policy does not apply to them, otherwise RAG breaks the
+  // whole signed-in chat path whenever the embedding id rotates.
+  if (purpose === "embedding") return;
   const settings = await prisma.globalSettings.findFirst({
     select: { approvedModels: true },
   });
@@ -195,6 +203,30 @@ async function defaultOpenRouterModel(
 }
 
 /**
+ * Other verified free catalog models to try when the selected one is
+ * rate-limited upstream. Ordered so coding-capable models come first.
+ */
+async function alternativeFreeModels(
+  failedModel: string,
+): Promise<string[]> {
+  const model = await defaultOpenRouterModel("OPENROUTER");
+  const pool = new Set<string>([
+    ...(openRouterCatalog
+      ? [...openRouterCatalog.keys()].filter(
+          (id) =>
+            id.endsWith(":free") &&
+            openRouterCatalog!.get(id)?.promptPricePerMillion === 0 &&
+            openRouterCatalog!.get(id)?.completionPricePerMillion === 0,
+        )
+      : []),
+    ...FALLBACK_FREE_MODELS,
+  ]);
+  if (model) pool.add(model);
+  pool.delete(failedModel.toLowerCase());
+  return [...pool];
+}
+
+/**
  * Resolve the provider to use for a request. When no provider was supplied,
  * the admin-controlled default from GlobalSettings is used, falling back to
  * OPENROUTER if the settings row is unavailable.
@@ -225,6 +257,8 @@ type ProviderConfig = {
   apiKey: string;
   model: string;
   baseUrl: string;
+  /** True when the user (or env) explicitly pinned this exact model. */
+  isUserPinnedModel?: boolean;
   fallbackProvider?: Provider;
   fallbackModel?: string;
   temperature?: number;
@@ -241,8 +275,21 @@ class ProviderRequestError extends Error {
   }
 }
 
-// Bound provider calls so a stalled upstream cannot hold a background run indefinitely.
-const timeout = () => Number(process.env.OPENROUTER_TIMEOUT_MS || 45000);
+// Bound provider calls so a stalled upstream cannot hold a background run
+// indefinitely. Local Netlify Functions cap requests at 30 seconds, so each
+// chat request shares one total deadline: per-attempt stays short and the
+// failover chain stops early enough to always answer within the budget.
+const PROVIDER_TIMEOUT_MS = Math.min(
+  Number(process.env.OPENROUTER_TIMEOUT_MS || 45000),
+  8_000,
+);
+const PROVIDER_TOTAL_BUDGET_MS = 20_000;
+const EMBEDDING_TIMEOUT_MS = 6_000;
+const timeout = () => PROVIDER_TIMEOUT_MS;
+/** Seconds remaining before the current request must give up. */
+function remainingBudget(startedAt: number): number {
+  return Math.max(0, PROVIDER_TOTAL_BUDGET_MS - (Date.now() - startedAt));
+}
 
 const providerLabel = (provider: Provider) =>
   provider === "OPENROUTER"
@@ -598,6 +645,7 @@ async function resolveProviderConfig(
   return {
     apiKey,
     model,
+    isUserPinnedModel: Boolean(savedModel),
     baseUrl: normalizeBaseUrl(baseUrl),
     fallbackProvider,
     fallbackModel: saved?.fallbackModel || undefined,
@@ -734,6 +782,44 @@ export async function generate(
         model: requestedModel,
         ...(reservation ? { maxTokens: reservation.reservedOutputTokens } : {}),
       });
+    } catch (modelFailure) {
+      // Free-tier shared pools rotate rate limits per model. When the model
+      // itself is unavailable (429/403/404 style) and no explicit user model
+      // is pinned, fail over to another verified free catalog model.
+      const canModelFailover =
+        modelFailure instanceof ProviderRequestError &&
+        modelFailure.canFallback &&
+        provider === "OPENROUTER" &&
+        !config.isUserPinnedModel;
+      if (!canModelFailover) {
+        throw modelFailure;
+      }
+      try {
+        const alternates = await alternativeFreeModels(requestedModel);
+        for (const alternate of alternates.slice(0, 3)) {
+          if (remainingBudget(startedAt) < PROVIDER_TIMEOUT_MS) {
+            break; // not enough time left for another attempt
+          }
+          try {
+            result = await openAICompatible(messages, provider, {
+              ...config,
+              model: alternate,
+              ...(reservation ? { maxTokens: reservation.reservedOutputTokens } : {}),
+            });
+            console.warn("Free-model failover succeeded", {
+              failedModel: requestedModel,
+              usedModel: alternate,
+            });
+            break;
+          } catch {
+            continue;
+          }
+        }
+        if (!result) throw modelFailure;
+      } catch (rethrow) {
+        if (rethrow === modelFailure) throw modelFailure;
+        throw rethrow;
+      }
     } catch (fallbackFailure) {
       const fallbackProvider = config.fallbackProvider;
       if (
@@ -861,7 +947,7 @@ export async function embed(
   }
 
   const model = embeddingModel(provider);
-  await assertModelAllowed(provider, model);
+  await assertModelAllowed(provider, model, "embedding");
   const inputTokenEstimate = estimateTextTokens(texts.join("\n"));
   const reservation = await reserveAIUsage({
     userId,
@@ -890,7 +976,9 @@ export async function embed(
       headers,
       redirect: "error",
       body: JSON.stringify({ model, input: texts }),
-      signal: AbortSignal.timeout(timeout()),
+      // Embedding calls run inside chat requests, so they get a shorter cap
+      // than generation and can never starve the reply of time.
+      signal: AbortSignal.timeout(EMBEDDING_TIMEOUT_MS),
     });
     const raw = await response.text();
     if (!response.ok) {

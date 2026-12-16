@@ -44,7 +44,12 @@ function isProvider(value) {
     return (value === "OPENROUTER" || value === "OPENAI" || value === "CUSTOM");
 }
 /** Load persisted admin approvals and reject models before sending a request. */
-async function assertModelAllowed(provider, model) {
+async function assertModelAllowed(provider, model, purpose = "chat") {
+    // Embedding models are infrastructure, not chat model versions: the
+    // free-model policy does not apply to them, otherwise RAG breaks the
+    // whole signed-in chat path whenever the embedding id rotates.
+    if (purpose === "embedding")
+        return;
     const settings = await prisma.globalSettings.findFirst({
         select: { approvedModels: true },
     });
@@ -54,10 +59,119 @@ async function assertModelAllowed(provider, model) {
                 approveFreeModel(id);
         }
     }
-    const decision = evaluateModelPolicy({ id: model, provider });
+    const decision = evaluateModelPolicy(await describeModel(provider, model));
     if (decision.eligibility !== "approved") {
         throw new Error(`Model "${model}" is blocked: ${decision.reason}`);
     }
+}
+/** Cached OpenRouter catalog entries keyed by model id. */
+let openRouterCatalog;
+let openRouterCatalogAt = 0;
+/**
+ * Build a model descriptor for the policy check. For OpenRouter, the live
+ * catalog is used so any permanent `:free` model with verified zero pricing
+ * is accepted without waiting for an admin approval. Catalog failures fall
+ * back to an id-only descriptor, which keeps the approved-list path working.
+ */
+async function describeModel(provider, model) {
+    if (provider !== "OPENROUTER")
+        return { id: model, provider };
+    if (!openRouterCatalog || Date.now() - openRouterCatalogAt > 60 * 60 * 1000) {
+        try {
+            const response = await fetch("https://openrouter.ai/api/v1/models", {
+                headers: { Accept: "application/json" },
+                signal: AbortSignal.timeout(10_000),
+            });
+            const data = await response.json();
+            const raw = Array.isArray(data) ? data : data.data;
+            if (response.ok && Array.isArray(raw)) {
+                const catalog = new Map();
+                for (const entry of raw) {
+                    if (entry && typeof entry === "object" && "id" in entry &&
+                        typeof entry.id === "string") {
+                        const pricing = entry.pricing;
+                        const id = entry.id.toLowerCase();
+                        catalog.set(id, {
+                            id,
+                            provider,
+                            promptPricePerMillion: Number(pricing?.prompt) * 1_000_000 || 0,
+                            completionPricePerMillion: Number(pricing?.completion) * 1_000_000 || 0,
+                        });
+                    }
+                }
+                if (catalog.size) {
+                    openRouterCatalog = catalog;
+                    openRouterCatalogAt = Date.now();
+                }
+            }
+        }
+        catch (cause) {
+            console.warn("Could not refresh the OpenRouter model catalog", cause);
+        }
+    }
+    const entry = openRouterCatalog?.get(model.toLowerCase());
+    return entry ?? { id: model, provider };
+}
+/** Coding-signal ranking for choosing the default free OpenRouter model. */
+const DEFAULT_MODEL_HINTS = [
+    "coder",
+    "code",
+    "deepseek",
+    "qwen",
+    "llama",
+    "gemma",
+    "mistral",
+];
+/** Known-stable free coding models, used only when the catalog is unreachable. */
+const FALLBACK_FREE_MODELS = [
+    "qwen/qwen3-coder:free",
+    "deepseek/deepseek-chat-v3.1:free",
+    "meta-llama/llama-3.3-70b-instruct:free",
+];
+/**
+ * Pick the default OpenRouter model from the live catalog: the first free
+ * coding-capable model, so chat keeps working as model versions rotate.
+ * The catalog may not be loaded yet on the very first call; a cheap direct
+ * refresh is attempted before giving up.
+ */
+async function defaultOpenRouterModel(provider) {
+    if (provider !== "OPENROUTER")
+        return undefined;
+    if (!openRouterCatalog)
+        await describeModel(provider, "__probe__");
+    const free = [...(openRouterCatalog?.values() ?? [])].filter((entry) => entry.id.endsWith(":free") &&
+        entry.promptPricePerMillion === 0 &&
+        entry.completionPricePerMillion === 0);
+    if (!free.length)
+        return undefined;
+    free.sort((a, b) => {
+        const rank = (id) => {
+            const lower = id.toLowerCase();
+            const hint = DEFAULT_MODEL_HINTS.findIndex((value) => lower.includes(value));
+            return hint === -1 ? DEFAULT_MODEL_HINTS.length : hint;
+        };
+        return rank(a.id) - rank(b.id) || a.id.localeCompare(b.id);
+    });
+    return free[0]?.id ?? FALLBACK_FREE_MODELS[0];
+}
+/**
+ * Other verified free catalog models to try when the selected one is
+ * rate-limited upstream. Ordered so coding-capable models come first.
+ */
+async function alternativeFreeModels(failedModel) {
+    const model = await defaultOpenRouterModel("OPENROUTER");
+    const pool = new Set([
+        ...(openRouterCatalog
+            ? [...openRouterCatalog.keys()].filter((id) => id.endsWith(":free") &&
+                openRouterCatalog.get(id)?.promptPricePerMillion === 0 &&
+                openRouterCatalog.get(id)?.completionPricePerMillion === 0)
+            : []),
+        ...FALLBACK_FREE_MODELS,
+    ]);
+    if (model)
+        pool.add(model);
+    pool.delete(failedModel.toLowerCase());
+    return [...pool];
 }
 /**
  * Resolve the provider to use for a request. When no provider was supplied,
@@ -85,8 +199,18 @@ class ProviderRequestError extends Error {
         this.name = "ProviderRequestError";
     }
 }
-// Bound provider calls so a stalled upstream cannot hold a background run indefinitely.
-const timeout = () => Number(process.env.OPENROUTER_TIMEOUT_MS || 45000);
+// Bound provider calls so a stalled upstream cannot hold a background run
+// indefinitely. Local Netlify Functions cap requests at 30 seconds, so each
+// chat request shares one total deadline: per-attempt stays short and the
+// failover chain stops early enough to always answer within the budget.
+const PROVIDER_TIMEOUT_MS = Math.min(Number(process.env.OPENROUTER_TIMEOUT_MS || 45000), 8_000);
+const PROVIDER_TOTAL_BUDGET_MS = 20_000;
+const EMBEDDING_TIMEOUT_MS = 6_000;
+const timeout = () => PROVIDER_TIMEOUT_MS;
+/** Seconds remaining before the current request must give up. */
+function remainingBudget(startedAt) {
+    return Math.max(0, PROVIDER_TOTAL_BUDGET_MS - (Date.now() - startedAt));
+}
 const providerLabel = (provider) => provider === "OPENROUTER"
     ? "OpenRouter"
     : provider === "OPENAI"
@@ -355,12 +479,24 @@ async function resolveProviderConfig(provider, userId) {
     if (!apiKey) {
         throw new Error(`${providerLabel(provider)} is not configured. Add an API key in AI provider settings.`);
     }
-    const model = saved?.model ||
-        (provider === "OPENROUTER"
-            ? process.env.OPENROUTER_MODEL || "meta/muse-ember-1.1:free"
-            : provider === "OPENAI"
-                ? "gpt-4o-mini"
-                : undefined);
+    // A saved/env model is honored only if it actually exists in the provider
+    // catalog; otherwise fall through to the dynamic default so a stale or
+    // invalid OPENROUTER_MODEL cannot break chat.
+    const savedModel = saved?.model ||
+        (provider === "OPENROUTER" ? process.env.OPENROUTER_MODEL : undefined) ||
+        undefined;
+    let model = savedModel;
+    if (provider === "OPENROUTER" && savedModel) {
+        const known = (await describeModel(provider, savedModel)).id === savedModel.toLowerCase();
+        if (!known) {
+            console.warn(`Configured OpenRouter model "${savedModel}" was not found in the live catalog; using the default free model instead.`);
+            model = undefined;
+        }
+    }
+    if (!model && provider === "OPENROUTER") {
+        model = await defaultOpenRouterModel(provider);
+    }
+    model = model || (provider === "OPENAI" ? "gpt-4o-mini" : undefined);
     if (!model)
         throw new Error("Enter a model name in AI provider settings.");
     await assertModelAllowed(provider, model);
@@ -379,6 +515,7 @@ async function resolveProviderConfig(provider, userId) {
     return {
         apiKey,
         model,
+        isUserPinnedModel: Boolean(savedModel),
         baseUrl: normalizeBaseUrl(baseUrl),
         fallbackProvider,
         fallbackModel: saved?.fallbackModel || undefined,
@@ -489,6 +626,49 @@ export async function generate(messages, provider = "OPENROUTER", model, userId)
                 ...(reservation ? { maxTokens: reservation.reservedOutputTokens } : {}),
             });
         }
+        catch (modelFailure) {
+            // Free-tier shared pools rotate rate limits per model. When the model
+            // itself is unavailable (429/403/404 style) and no explicit user model
+            // is pinned, fail over to another verified free catalog model.
+            const canModelFailover = modelFailure instanceof ProviderRequestError &&
+                modelFailure.canFallback &&
+                provider === "OPENROUTER" &&
+                !config.isUserPinnedModel;
+            if (!canModelFailover) {
+                throw modelFailure;
+            }
+            try {
+                const alternates = await alternativeFreeModels(requestedModel);
+                for (const alternate of alternates.slice(0, 3)) {
+                    if (remainingBudget(startedAt) < PROVIDER_TIMEOUT_MS) {
+                        break; // not enough time left for another attempt
+                    }
+                    try {
+                        result = await openAICompatible(messages, provider, {
+                            ...config,
+                            model: alternate,
+                            ...(reservation ? { maxTokens: reservation.reservedOutputTokens } : {}),
+                        });
+                        console.warn("Free-model failover succeeded", {
+                            failedModel: requestedModel,
+                            usedModel: alternate,
+                        });
+                        break;
+                    }
+                    catch {
+                        continue;
+                    }
+                }
+                if (!result)
+                    throw modelFailure;
+            }
+            catch (rethrow) {
+                if (rethrow === modelFailure)
+                    throw modelFailure;
+                throw rethrow;
+            }
+        }
+        try { }
         catch (fallbackFailure) {
             const fallbackProvider = config.fallbackProvider;
             if (!(fallbackFailure instanceof ProviderRequestError) ||
@@ -600,7 +780,7 @@ export async function embed(texts, provider, userId) {
         await assertPublicHostname(new URL(config.baseUrl).hostname);
     }
     const model = embeddingModel(provider);
-    await assertModelAllowed(provider, model);
+    await assertModelAllowed(provider, model, "embedding");
     const inputTokenEstimate = estimateTextTokens(texts.join("\n"));
     const reservation = await reserveAIUsage({
         userId,
@@ -628,7 +808,9 @@ export async function embed(texts, provider, userId) {
             headers,
             redirect: "error",
             body: JSON.stringify({ model, input: texts }),
-            signal: AbortSignal.timeout(timeout()),
+            // Embedding calls run inside chat requests, so they get a shorter cap
+            // than generation and can never starve the reply of time.
+            signal: AbortSignal.timeout(EMBEDDING_TIMEOUT_MS),
         });
         const raw = await response.text();
         if (!response.ok) {

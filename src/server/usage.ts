@@ -83,7 +83,10 @@ export async function reserveAIUsage(input: {
   const dayStart = utcDayStart();
 
   return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${input.userId}))`;
+    // pg_advisory_xact_lock returns void, which Postgres cannot cast to any
+    // other type and Prisma's raw-query deserializer rejects on some driver
+    // versions. Wrap it in a SELECT producing a normal boolean instead.
+    await tx.$queryRaw`SELECT (SELECT pg_advisory_xact_lock(hashtext(${input.userId}))) IS NULL AS locked`;
     const usage = await tx.usageRecord.aggregate({
       where: { userId: input.userId, createdAt: { gte: dayStart } },
       _count: { _all: true },
