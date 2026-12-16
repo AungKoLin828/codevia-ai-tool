@@ -559,12 +559,27 @@ async function resolveProviderConfig(
       `${providerLabel(provider)} is not configured. Add an API key in AI provider settings.`,
     );
   }
-  const resolved =
+  // A saved/env model is honored only if it actually exists in the provider
+  // catalog; otherwise fall through to the dynamic default so a stale or
+  // invalid OPENROUTER_MODEL cannot break chat.
+  const savedModel =
     saved?.model ||
     (provider === "OPENROUTER" ? process.env.OPENROUTER_MODEL : undefined) ||
-    (await defaultOpenRouterModel(provider));
-  const model = resolved ||
-    (provider === "OPENAI" ? "gpt-4o-mini" : undefined);
+    undefined;
+  let model = savedModel;
+  if (provider === "OPENROUTER" && savedModel) {
+    const known = (await describeModel(provider, savedModel)).id === savedModel.toLowerCase();
+    if (!known) {
+      console.warn(
+        `Configured OpenRouter model "${savedModel}" was not found in the live catalog; using the default free model instead.`,
+      );
+      model = undefined;
+    }
+  }
+  if (!model && provider === "OPENROUTER") {
+    model = await defaultOpenRouterModel(provider);
+  }
+  model = model || (provider === "OPENAI" ? "gpt-4o-mini" : undefined);
   if (!model) throw new Error("Enter a model name in AI provider settings.");
   await assertModelAllowed(provider, model);
   const baseUrl =
