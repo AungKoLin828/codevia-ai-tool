@@ -127,13 +127,13 @@ const DEFAULT_MODEL_HINTS = [
     "gemma",
     "mistral",
 ];
-/** Known-stable free coding models, used only when the catalog is unreachable. */
-const FALLBACK_FREE_MODELS = [
-    "qwen/qwen3-coder:free",
-    "z-ai/glm-5.3:free",
-    "deepseek/deepseek-chat-v3.1:free",
-    "meta-llama/llama-3.3-70b-instruct:free",
-];
+/**
+ * Last-resort ids when the live catalog is unreachable. Versioned pins rot,
+ * so these use OpenRouter vendor alias ids which always resolve to the
+ * vendor's current model. Only aliases verified to work live are listed;
+ * the alias model then inherits whatever version the vendor ships next.
+ */
+const FALLBACK_FREE_MODELS = ["~z-ai/glm-latest:free"];
 /**
  * Pick the default OpenRouter model from the live catalog: filter to free
  * models with verified zero pricing, rank coding-capable ones first, then
@@ -146,28 +146,29 @@ async function defaultOpenRouterModel(provider) {
         return undefined;
     if (!openRouterCatalog)
         await describeModel(provider, "__probe__");
-    const free = [...(openRouterCatalog?.values() ?? [])].filter((entry) => entry.id.endsWith(":free") &&
+    const candidates = [...(openRouterCatalog?.values() ?? [])]
+        .filter((entry) => entry.id.endsWith(":free") &&
         entry.promptPricePerMillion === 0 &&
-        entry.completionPricePerMillion === 0);
-    if (!free.length)
+        entry.completionPricePerMillion === 0)
+        .map((entry) => entry.id);
+    if (!candidates.length)
         return FALLBACK_FREE_MODELS[0];
-    free.sort((a, b) => {
+    const ranked = [...candidates].sort((a, b) => {
         const rank = (id) => {
             const lower = id.toLowerCase();
             const hint = DEFAULT_MODEL_HINTS.findIndex((value) => lower.includes(value));
             return hint === -1 ? DEFAULT_MODEL_HINTS.length : hint;
         };
-        return rank(a.id) - rank(b.id) || a.id.localeCompare(b.id);
+        return rank(a) - rank(b) || a.localeCompare(b);
     });
-    const top = free.slice(0, 3);
-    return top[Math.floor(Math.random() * top.length)].id;
+    const top = ranked.slice(0, 3);
+    return top[Math.floor(Math.random() * top.length)];
 }
 /**
  * Other verified free catalog models to try when the selected one is
  * rate-limited upstream. Ordered so coding-capable models come first.
  */
 async function alternativeFreeModels(failedModel) {
-    const model = await defaultOpenRouterModel("OPENROUTER");
     const pool = new Set([
         ...(openRouterCatalog
             ? [...openRouterCatalog.keys()].filter((id) => id.endsWith(":free") &&
@@ -176,8 +177,6 @@ async function alternativeFreeModels(failedModel) {
             : []),
         ...FALLBACK_FREE_MODELS,
     ]);
-    if (model)
-        pool.add(model);
     pool.delete(failedModel.toLowerCase());
     return [...pool];
 }
@@ -520,10 +519,14 @@ async function resolveProviderConfig(provider, userId) {
         saved?.fallbackProvider === "CUSTOM"
         ? saved.fallbackProvider
         : undefined;
+    const fallbackModels = provider === "OPENROUTER"
+        ? (await alternativeFreeModels(model)).slice(0, 2)
+        : undefined;
     return {
         apiKey,
         model,
         isUserPinnedModel: Boolean(savedModel),
+        fallbackModels,
         baseUrl: normalizeBaseUrl(baseUrl),
         fallbackProvider,
         fallbackModel: saved?.fallbackModel || undefined,
@@ -556,6 +559,12 @@ async function openAICompatible(messages, provider, config) {
             redirect: "error",
             body: JSON.stringify({
                 model: config.model,
+                // OpenRouter accepts up to 3 alternate model ids and fails over
+                // server-side within a single request when the primary is busy —
+                // the same strategy as the reference openRouterAI implementation.
+                ...(provider === "OPENROUTER" && config.fallbackModels?.length
+                    ? { models: [config.model, ...config.fallbackModels].slice(0, 3) }
+                    : {}),
                 messages,
                 temperature: config.temperature ?? (provider === "OPENROUTER" ? 0.15 : undefined),
                 ...(config.maxTokens ? { max_tokens: config.maxTokens } : {}),
