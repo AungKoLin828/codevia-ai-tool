@@ -7,7 +7,7 @@ import {
   type Message,
   type Provider,
 } from "./ai.js";
-import { searchKnowledge } from "./rag.js";
+import { searchKnowledge, type RagCitation } from "./rag.js";
 import { owner } from "./project-access.js";
 import { getEffectiveRagSettings } from "./rag-config.js";
 export { owner } from "./project-access.js";

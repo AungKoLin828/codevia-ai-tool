@@ -783,7 +783,7 @@ export async function generate(
     : undefined;
   const startedAt = Date.now();
   try {
-    let result: Awaited<ReturnType<typeof openAICompatible>>;
+    let result: Awaited<ReturnType<typeof openAICompatible>> | undefined;
     try {
       result = await openAICompatible(messages, provider, {
         ...config,
