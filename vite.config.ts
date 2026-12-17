@@ -5,7 +5,9 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   root: "apps/web",
-  server: { port: 5173, strictPort: true },
+  // strictPort is intentionally off: an orphaned dev server must not crash
+  // startup — Vite simply picks the next free port and Netlify CLI proxies it.
+  server: { port: 5173, strictPort: false },
   build: {
     outDir: "dist",
     emptyOutDir: true,

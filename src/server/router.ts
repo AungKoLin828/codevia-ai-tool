@@ -216,8 +216,37 @@ function internalErrorResponse(
   return json({ success: false, message, requestId }, status);
 }
 
+/**
+ * Netlify kills functions at 30 seconds. Wrap every request in a slightly
+ * shorter deadline so a stalled dependency (database pooler, AI provider)
+ * produces a clean JSON 503 instead of an unhandled function timeout.
+ */
+const REQUEST_DEADLINE_MS = 25_000;
+
 /** Dispatch one authenticated or public API request to its route handler. */
-export async function handleApi(req: Request) {
+export async function handleApi(req: Request): Promise<Response> {
+  return Promise.race([
+    handleApiInner(req),
+    new Promise<Response>((resolve) =>
+      setTimeout(
+        () =>
+          resolve(
+            json(
+              {
+                success: false,
+                message:
+                  "The request took too long. Please retry — transient provider issues usually resolve on retry.",
+              },
+              503,
+            ),
+          ),
+        REQUEST_DEADLINE_MS,
+      ),
+    ),
+  ]);
+}
+
+async function handleApiInner(req: Request) {
   try {
     // Normalize the API path once; route matching below uses the path without /api.
     const url = new URL(req.url);

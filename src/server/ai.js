@@ -67,6 +67,8 @@ async function assertModelAllowed(provider, model, purpose = "chat") {
 /** Cached OpenRouter catalog entries keyed by model id. */
 let openRouterCatalog;
 let openRouterCatalogAt = 0;
+/** Catalog refreshes wait at most this long before falling back. */
+const CATALOG_TIMEOUT_MS = 3_000;
 /**
  * Build a model descriptor for the policy check. For OpenRouter, the live
  * catalog is used so any permanent `:free` model with verified zero pricing
@@ -80,7 +82,9 @@ async function describeModel(provider, model) {
         try {
             const response = await fetch("https://openrouter.ai/api/v1/models", {
                 headers: { Accept: "application/json" },
-                signal: AbortSignal.timeout(10_000),
+                // Short cap: the catalog refresh runs inside request handling and
+                // must not eat the chat deadline when OpenRouter is slow.
+                signal: AbortSignal.timeout(CATALOG_TIMEOUT_MS),
             });
             const data = await response.json();
             const raw = Array.isArray(data) ? data : data.data;
@@ -116,6 +120,7 @@ async function describeModel(provider, model) {
 const DEFAULT_MODEL_HINTS = [
     "coder",
     "code",
+    "glm",
     "deepseek",
     "qwen",
     "llama",
@@ -125,14 +130,16 @@ const DEFAULT_MODEL_HINTS = [
 /** Known-stable free coding models, used only when the catalog is unreachable. */
 const FALLBACK_FREE_MODELS = [
     "qwen/qwen3-coder:free",
+    "z-ai/glm-5.3:free",
     "deepseek/deepseek-chat-v3.1:free",
     "meta-llama/llama-3.3-70b-instruct:free",
 ];
 /**
- * Pick the default OpenRouter model from the live catalog: the first free
- * coding-capable model, so chat keeps working as model versions rotate.
- * The catalog may not be loaded yet on the very first call; a cheap direct
- * refresh is attempted before giving up.
+ * Pick the default OpenRouter model from the live catalog: filter to free
+ * models with verified zero pricing, rank coding-capable ones first, then
+ * choose randomly among the top three. Spreading requests across models
+ * avoids hammering one shared free pool into rate limits, and the failover
+ * chain covers whichever pick turns out to be unavailable.
  */
 async function defaultOpenRouterModel(provider) {
     if (provider !== "OPENROUTER")
@@ -143,7 +150,7 @@ async function defaultOpenRouterModel(provider) {
         entry.promptPricePerMillion === 0 &&
         entry.completionPricePerMillion === 0);
     if (!free.length)
-        return undefined;
+        return FALLBACK_FREE_MODELS[0];
     free.sort((a, b) => {
         const rank = (id) => {
             const lower = id.toLowerCase();
@@ -152,7 +159,8 @@ async function defaultOpenRouterModel(provider) {
         };
         return rank(a.id) - rank(b.id) || a.id.localeCompare(b.id);
     });
-    return free[0]?.id ?? FALLBACK_FREE_MODELS[0];
+    const top = free.slice(0, 3);
+    return top[Math.floor(Math.random() * top.length)].id;
 }
 /**
  * Other verified free catalog models to try when the selected one is
@@ -203,8 +211,8 @@ class ProviderRequestError extends Error {
 // indefinitely. Local Netlify Functions cap requests at 30 seconds, so each
 // chat request shares one total deadline: per-attempt stays short and the
 // failover chain stops early enough to always answer within the budget.
-const PROVIDER_TIMEOUT_MS = Math.min(Number(process.env.OPENROUTER_TIMEOUT_MS || 45000), 8_000);
-const PROVIDER_TOTAL_BUDGET_MS = 20_000;
+const PROVIDER_TIMEOUT_MS = Math.min(Number(process.env.OPENROUTER_TIMEOUT_MS || 45000), 6_000);
+const PROVIDER_TOTAL_BUDGET_MS = 18_000;
 const EMBEDDING_TIMEOUT_MS = 6_000;
 const timeout = () => PROVIDER_TIMEOUT_MS;
 /** Seconds remaining before the current request must give up. */
@@ -668,47 +676,8 @@ export async function generate(messages, provider = "OPENROUTER", model, userId)
                 throw rethrow;
             }
         }
-        try { }
-        catch (fallbackFailure) {
-            const fallbackProvider = config.fallbackProvider;
-            if (!(fallbackFailure instanceof ProviderRequestError) ||
-                !fallbackFailure.canFallback ||
-                !fallbackProvider ||
-                !userId) {
-                throw fallbackFailure;
-            }
-            await prisma.providerHealth.create({
-                data: {
-                    provider,
-                    status: "unhealthy",
-                    latencyMs: Date.now() - startedAt,
-                    error: fallbackFailure.message.slice(0, 500),
-                },
-            });
-            try {
-                const fallbackConfig = await resolveProviderConfig(fallbackProvider, userId);
-                result = await openAICompatible(messages, fallbackProvider, {
-                    ...fallbackConfig,
-                    model: config.fallbackModel || fallbackConfig.model,
-                    ...(reservation ? { maxTokens: reservation.reservedOutputTokens } : {}),
-                });
-                console.warn("AI provider fallback succeeded", {
-                    primaryProvider: provider,
-                    primaryModel: requestedModel,
-                    fallbackProvider: result.provider,
-                    fallbackModel: result.model,
-                });
-            }
-            catch (fallbackError) {
-                const primaryMessage = fallbackFailure instanceof Error
-                    ? fallbackFailure.message
-                    : "Primary AI provider failed.";
-                const fallbackMessage = fallbackError instanceof Error
-                    ? fallbackError.message
-                    : "Unknown fallback provider failure.";
-                throw new Error(`${primaryMessage} Configured ${providerLabel(fallbackProvider)} fallback failed: ${fallbackMessage}`);
-            }
-        }
+        if (!result)
+            throw new Error("AI provider returned no response");
         if (reservation) {
             await finishAIUsage(reservation, {
                 provider: result.provider,
