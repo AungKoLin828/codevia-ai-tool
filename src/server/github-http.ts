@@ -10,6 +10,19 @@ const delay = (milliseconds: number) =>
 
 type HttpTransport = (input: string, init: RequestInit) => Promise<Response>;
 
+/**
+ * Turn the last network failure into a short, actionable suffix. System
+ * error codes (ECONNRESET, ETIMEDOUT, ENOTFOUND, EAI_AGAIN,…) identify the
+ * real problem far better than a generic "check your connection" message.
+ */
+function describeNetworkCause(cause: unknown): string {
+  if (!cause) return "";
+  const error = cause as { code?: string; message?: string };
+  if (error.code) return ` (last error: ${error.code})`;
+  if (error.message) return ` (last error: ${error.message.slice(0, 120)})`;
+  return "";
+}
+
 /** Use Node's TLS transport for GitHub requests; unlike undici fetch, it works on hosts that reset its TLS connections. */
 const requestGitHubOverHttps: HttpTransport = (input, init) =>
   new Promise((resolve, reject) => {
@@ -133,12 +146,12 @@ export async function fetchGitHubJson<T>(
 
   if (!retrySafe) {
     throw new Error(
-      `Could not complete the GitHub API request (${path}) because the connection failed. Check outbound HTTPS access to api.github.com and verify the action in GitHub before retrying.`,
+      `Could not complete the GitHub API request (${path}) because the connection failed${describeNetworkCause(lastError)}. Check outbound HTTPS access to api.github.com and verify the action in GitHub before retrying.`,
       { cause: lastError },
     );
   }
   throw new Error(
-    `Could not connect to GitHub API (${path}) after ${MAX_ATTEMPTS} attempts. Check outbound HTTPS access to api.github.com and retry sign-in.`,
+    `Could not connect to GitHub API (${path}) after ${MAX_ATTEMPTS} attempts${describeNetworkCause(lastError)}. Check outbound HTTPS access to api.github.com and retry sign-in.`,
     { cause: lastError },
   );
 }
@@ -190,7 +203,7 @@ export async function exchangeGitHubOAuthCode(
   }
 
   throw new Error(
-    "Could not connect to GitHub's OAuth service after 3 attempts. Check outbound HTTPS access to github.com, then start sign-in again.",
+    `Could not connect to GitHub's OAuth service after ${MAX_ATTEMPTS} attempts${describeNetworkCause(lastError)}. Check outbound HTTPS access to github.com, then start sign-in again.`,
     { cause: lastError },
   );
 }
