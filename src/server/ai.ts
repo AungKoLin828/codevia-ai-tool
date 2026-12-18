@@ -161,15 +161,19 @@ async function describeModel(
 
 /** Coding-signal ranking for choosing the default free OpenRouter model. */
 const DEFAULT_MODEL_HINTS = [
+  "deepseek",
   "coder",
   "code",
-  "glm",
-  "deepseek",
   "qwen",
+  "glm",
   "llama",
-  "gemma",
   "mistral",
+  "gemma",
 ];
+
+// OpenRouter's universal free router: resolves to a currently free model
+// upstream and acts as the last-resort fallback when the catalog is empty.
+const UNIVERSAL_FREE_MODEL = "openrouter/free";
 
 /**
  * Last-resort ids when the live catalog is unreachable. Versioned pins rot,
@@ -199,7 +203,7 @@ async function defaultOpenRouterModel(
         entry.completionPricePerMillion === 0,
     )
     .map((entry) => entry.id);
-  if (!candidates.length) return FALLBACK_FREE_MODELS[0];
+  if (!candidates.length) return UNIVERSAL_FREE_MODEL;
   const ranked = [...candidates].sort((a, b) => {
     const rank = (id: string) => {
       const lower = id.toLowerCase();
@@ -229,6 +233,7 @@ async function alternativeFreeModels(
         )
       : []),
     ...FALLBACK_FREE_MODELS,
+    UNIVERSAL_FREE_MODEL,
   ]);
   pool.delete(failedModel.toLowerCase());
   return [...pool];

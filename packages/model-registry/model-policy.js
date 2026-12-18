@@ -12,6 +12,10 @@ const APPROVED_FREE_MODELS = new Set([
     "meta/muse-ember-1.1:free",
     "google/gemma-4-31b-it:free",
     "nvidia/nemotron-3.5-lightning:free",
+    // OpenRouter's universal free router. Verified zero prompt/completion
+    // pricing in the live catalog (2026-12); it has no `:free` suffix, so the
+    // catalog-pricing rule alone cannot approve it as a primary model.
+    "openrouter/free",
 ]);
 export function approvedFreeModelIds() {
     return [...APPROVED_FREE_MODELS, ...runtimeApproved];
