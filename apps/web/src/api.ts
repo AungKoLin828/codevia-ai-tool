@@ -793,9 +793,18 @@ export const api = {
       body: JSON.stringify(input),
     }),
   adminAllowedModels: () =>
-    request<{ success: true; models: Array<{ id: string; name?: string; approved?: boolean }> }>(
-      "/api/admin/models/allowed",
-    ),
+    request<{
+      success: true;
+      models: Array<{
+        id: string;
+        name?: string;
+        approved?: boolean;
+        contextLength?: number | null;
+        supportsPlainChat?: boolean;
+        primary?: boolean;
+        eligibility?: string;
+      }>;
+    }>("/api/admin/models/allowed"),
   adminApproveModel: (input: {
     id: string;
     provider: "OpenRouter";

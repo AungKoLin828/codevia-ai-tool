@@ -2103,7 +2103,15 @@ function AdminPage() {
     Array<Record<string, unknown>>
   >([]);
   const [allowedModels, setAllowedModels] = useState<
-    Array<{ id: string; name?: string; approved?: boolean }>
+    Array<{
+      id: string;
+      name?: string;
+      approved?: boolean;
+      contextLength?: number | null;
+      supportsPlainChat?: boolean;
+      primary?: boolean;
+      eligibility?: string;
+    }>
   >([]);
   const [newModelId, setNewModelId] = useState("");
   const [modelFreeConfirmed, setModelFreeConfirmed] = useState(false);
@@ -2511,11 +2519,13 @@ function AdminPage() {
               </p>
             )}
             <div className="rounded border border-slate-800 p-4">
-              <h2 className="font-semibold">Approved OpenRouter models</h2>
+              <h2 className="font-semibold">Free OpenRouter models</h2>
               <p className="mt-1 text-sm text-slate-400">
-                Add a model only after verifying its permanent free tier and
-                zero input and output prices in OpenRouter. Approvals are saved
-                in the database.
+                The list below comes live from the OpenRouter catalog: every
+                model with verified $0 input/output pricing is selectable
+                automatically. Mark entries are additional approvals saved in
+                the database. Approve an extra model only after verifying its
+                permanent free tier.
               </p>
             </div>
             <form
@@ -2561,19 +2571,41 @@ function AdminPage() {
                 key={model.id}
                 className="rounded border border-slate-800 bg-slate-900/40 p-4"
               >
-                <div className="font-mono text-sm text-indigo-300">
-                  {model.id}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-sm text-indigo-300">
+                    {model.id}
+                  </span>
+                  {model.primary && (
+                    <span className="rounded bg-emerald-900/60 px-2 py-0.5 text-xs font-medium text-emerald-300">
+                      Primary pick
+                    </span>
+                  )}
+                  {model.supportsPlainChat === false && (
+                    <span className="rounded bg-amber-900/60 px-2 py-0.5 text-xs text-amber-300">
+                      Not chat-safe
+                    </span>
+                  )}
                 </div>
-                {model.name && (
-                  <div className="mt-1 text-xs text-slate-400">
-                    {model.name}
-                  </div>
+                {model.name && model.name !== model.id && (
+                  <div className="mt-1 text-xs text-slate-300">{model.name}</div>
                 )}
+                <div className="mt-1 flex flex-wrap gap-4 text-xs text-slate-400">
+                  <span>
+                    Context:{" "}
+                    {model.contextLength
+                      ? model.contextLength.toLocaleString()
+                      : "Unknown"}
+                  </span>
+                  <span>
+                    Status: {model.eligibility ?? (model.approved ? "approved" : "unknown")}
+                  </span>
+                </div>
               </article>
             ))}
             {!allowedModels.length && (
               <p className="text-sm text-slate-400">
-                No approved models are currently registered.
+                Loading the live free-model catalog… If this stays empty, the
+                OpenRouter catalog could not be reached.
               </p>
             )}
           </section>
