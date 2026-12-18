@@ -156,11 +156,16 @@ async function describeModel(
                   ? raw.context_length
                   : undefined,
               name: typeof raw.name === "string" ? raw.name : undefined,
+              // Filter both directions: reasoning models burn the token
+              // budget internally and return content:null, and tool-only
+              // endpoints (scaledown/toolcall*) reject plain chat with 400.
               supportsPlainChat:
                 raw.architecture?.modality === "text->text" &&
                 Array.isArray(raw.supported_parameters)
-                  ? !raw.supported_parameters.includes("reasoning")
-                  : true,
+                  ? !raw.supported_parameters.includes("reasoning") &&
+                    !raw.supported_parameters.includes("tool_choice_only") &&
+                    !String(raw.name || "").toLowerCase().includes("toolcall")
+                  : raw.architecture?.modality !== "text->text",
             });
           }
         }
@@ -808,8 +813,28 @@ async function openAICompatible(
     );
   }
   if (!response.ok) {
+    /*
+     * Surface the provider's own error message (e.g. "Rate limit exceeded:
+     * free-models-per-day") instead of a generic HTTP status line, so the
+     * operator can tell an exhausted daily free quota from a bad API key.
+     */
+    let detail = "";
+    try {
+      const parsed = JSON.parse(raw) as {
+        error?: { message?: unknown } | unknown;
+        message?: unknown;
+      };
+      const message =
+        (isRecord(parsed.error) && typeof parsed.error.message === "string"
+          ? parsed.error.message
+          : undefined) ??
+        (typeof parsed.message === "string" ? parsed.message : undefined);
+      if (message) detail = `: ${message.slice(0, 200)}`;
+    } catch {
+      // Non-JSON error body; keep the generic message.
+    }
     throw new ProviderRequestError(
-      `${providerLabel(provider)} request failed with HTTP ${response.status}. Check the API key, model name, and provider endpoint.`,
+      `${providerLabel(provider)} request failed with HTTP ${response.status}${detail}.`,
       isRetryableProviderStatus(response.status),
     );
   }
