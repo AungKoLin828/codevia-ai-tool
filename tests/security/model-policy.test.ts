@@ -7,13 +7,31 @@ import {
   approveFreeModel,
 } from "../../packages/model-registry/index.js";
 
-test("approved free models are allowed", () => {
+test("a :free model with verified zero pricing is allowed without a pin", () => {
   const decision = evaluateModelPolicy({
-    id: "meta/muse-ember-1.1:free",
+    id: "vendor/any-live-free-model:free",
+    provider: "OPENROUTER",
+    promptPricePerMillion: 0,
+    completionPricePerMillion: 0,
+  });
+  assert.equal(decision.eligibility, "approved");
+  assert.equal(
+    isModelAllowed({
+      id: "vendor/other-live-free-model:free",
+      provider: "OPENROUTER",
+      promptPricePerMillion: 0,
+      completionPricePerMillion: 0,
+    }),
+    true,
+  );
+});
+
+test("the universal free router is pinned as permanently approved", () => {
+  const decision = evaluateModelPolicy({
+    id: "openrouter/free",
     provider: "OPENROUTER",
   });
   assert.equal(decision.eligibility, "approved");
-  assert.equal(isModelAllowed({ id: "google/gemma-4-31b-it:free", provider: "OPENROUTER" }), true);
 });
 
 test("a :free suffix alone does not prove eligibility", () => {
@@ -94,13 +112,13 @@ test("admin approval makes a new model eligible", () => {
 
 test("allowedModels filters to approved only", () => {
   const models = allowedModels([
-    { id: "meta/muse-ember-1.1:free", provider: "OPENROUTER" },
+    { id: "vendor/live-free-a:free", provider: "OPENROUTER", promptPricePerMillion: 0, completionPricePerMillion: 0 },
     { id: "qwen/qwen3-coder:free", provider: "OPENROUTER", promptPricePerMillion: 0, completionPricePerMillion: 0 },
     { id: "openai/gpt-4o-mini", provider: "OPENROUTER" },
     { id: "not-approved/model", provider: "OPENROUTER" },
   ]);
   const ids = models.map((model) => model.id);
-  assert.ok(ids.includes("meta/muse-ember-1.1:free"));
+  assert.ok(ids.includes("vendor/live-free-a:free"));
   assert.ok(ids.includes("qwen/qwen3-coder:free"));
   assert.ok(!ids.includes("openai/gpt-4o-mini"));
   assert.ok(!ids.includes("not-approved/model"));

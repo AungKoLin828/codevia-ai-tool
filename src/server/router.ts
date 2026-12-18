@@ -26,6 +26,7 @@ import {
   deleteAIProvider,
   getGlobalSettings,
   listAIProviders,
+  listSelectableFreeModels,
   resolveDefaultProvider,
   generate,
   SYSTEM,
@@ -1365,11 +1366,23 @@ if (path === "assistant/chat" && req.method === "POST") {
           if (typeof id === "string") approveFreeModel(id);
         }
       }
+      // The live provider catalog is the source of truth for what is free;
+      // the pinned approved list only extends it.
+      const catalogModels = await listSelectableFreeModels();
+      const extra = approvedFreeModelIds()
+        .filter((id) => !catalogModels.some((model) => model.id === id))
+        .map((id) => ({
+          id,
+          name: id,
+          contextLength: null,
+          supportsPlainChat: true,
+          primary: false,
+        }));
       return json({
         success: true,
         policy: "free-only",
-        models: approvedFreeModelIds().map((id) => ({
-          id,
+        models: [...catalogModels, ...extra].map((model) => ({
+          ...model,
           provider: "OPENROUTER",
           approved: true,
         })),
@@ -2155,11 +2168,25 @@ if (path === "assistant/chat" && req.method === "POST") {
         ? settings.approvedModels.filter((id): id is string => typeof id === "string")
         : [];
       for (const id of stored) approveFreeModel(id);
-      const models = [...new Set([...approvedFreeModelIds(), ...stored])].map((id) => ({
-        id,
-        approved: true,
-        eligibility: "approved",
-      }));
+      const catalogModels = await listSelectableFreeModels();
+      const models = [
+        ...catalogModels.map((model) => ({
+          ...model,
+          approved: true,
+          eligibility: "approved" as const,
+        })),
+        ...[...new Set([...approvedFreeModelIds(), ...stored])]
+          .filter((id) => !catalogModels.some((model) => model.id === id))
+          .map((id) => ({
+            id,
+            name: id,
+            contextLength: null,
+            supportsPlainChat: true,
+            primary: false,
+            approved: true,
+            eligibility: "approved" as const,
+          })),
+      ];
       return json({ success: true, models });
     }
 

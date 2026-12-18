@@ -20,18 +20,27 @@ export type ModelDescriptor = {
   completionPricePerMillion?: number;
   contextLength?: number;
   supportsToolCalling?: boolean;
+  /**
+   * True when the model reliably answers plain chat prompts. Tool-only
+   * endpoints (HTTP 400 on a plain prompt) and reasoning-burning models
+   * (content stays null while the token budget is spent internally) are
+   * excluded so failover never lands on a model that cannot reply.
+   */
+  supportsPlainChat?: boolean;
+  /** Optional display name from the live provider catalog. */
+  name?: string;
 };
 
-/** Admin-maintained catalog of permanently free, verified models. */
-const APPROVED_FREE_MODELS: ReadonlySet<string> = new Set([
-  // Verified free OpenRouter models (documented permanent :free variants with
-  // live endpoints and zero prompt/completion pricing, re-checked 2026-12).
-  "meta/muse-ember-1.1:free",
-  "google/gemma-4-31b-it:free",
-  "nvidia/nemotron-3.5-lightning:free",
-  // OpenRouter's universal free router. Verified zero prompt/completion
-  // pricing in the live catalog (2026-12); it has no `:free` suffix, so the
-  // catalog-pricing rule alone cannot approve it as a primary model.
+/**
+ * Permanently approved model ids. The list is empty by default: a model is
+ * free when the LIVE provider catalog proves it (zero prompt/completion
+ * pricing), not because it was hand-pinned here. Admin runtime approvals
+ * extend this set when a model outside the catalog rules is verified.
+ */
+const APPROVED_FREE_MODELS: ReadonlySet<string> = new Set<string>([
+  // OpenRouter's universal free router: zero prompt/completion pricing in
+  // the live catalog but no `:free` suffix, so the catalog rule alone
+  // cannot approve it and it is pinned here explicitly.
   "openrouter/free",
 ]);
 

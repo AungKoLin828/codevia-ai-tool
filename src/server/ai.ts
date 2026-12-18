@@ -137,12 +137,30 @@ async function describeModel(
             typeof (entry as { id: unknown }).id === "string"
           ) {
             const pricing = (entry as { pricing?: Record<string, unknown> }).pricing;
-            const id = (entry as { id: string }).id.toLowerCase();
+            const raw = entry as {
+              id: unknown;
+              name?: unknown;
+              context_length?: unknown;
+              architecture?: { modality?: unknown };
+              supported_parameters?: unknown;
+            };
+            const id = String(raw.id).toLowerCase();
             catalog.set(id, {
               id,
               provider,
               promptPricePerMillion: Number(pricing?.prompt) * 1_000_000 || 0,
               completionPricePerMillion: Number(pricing?.completion) * 1_000_000 || 0,
+              contextLength:
+                typeof raw.context_length === "number" &&
+                Number.isFinite(raw.context_length)
+                  ? raw.context_length
+                  : undefined,
+              name: typeof raw.name === "string" ? raw.name : undefined,
+              supportsPlainChat:
+                raw.architecture?.modality === "text->text" &&
+                Array.isArray(raw.supported_parameters)
+                  ? !raw.supported_parameters.includes("reasoning")
+                  : true,
             });
           }
         }
@@ -200,7 +218,10 @@ async function defaultOpenRouterModel(
       (entry) =>
         entry.id.endsWith(":free") &&
         entry.promptPricePerMillion === 0 &&
-        entry.completionPricePerMillion === 0,
+        entry.completionPricePerMillion === 0 &&
+        // Tool-only and reasoning-burning free models cannot answer plain
+        // chat reliably (HTTP 400 or content:null), so never select them.
+        entry.supportsPlainChat !== false,
     )
     .map((entry) => entry.id);
   if (!candidates.length) return UNIVERSAL_FREE_MODEL;
@@ -217,6 +238,47 @@ async function defaultOpenRouterModel(
 }
 
 /**
+ * List every free model in the live OpenRouter catalog that passes the
+ * free-only policy, ranked coding-first. Used by the model list endpoints
+ * so the UI shows the real selectable models, not a hardcoded pin list.
+ */
+export async function listSelectableFreeModels(): Promise<
+  Array<{
+    id: string;
+    name: string;
+    contextLength: number | null;
+    supportsPlainChat: boolean;
+    primary: boolean;
+  }>
+> {
+  if (!openRouterCatalog) await describeModel("OPENROUTER", "__probe__");
+  const entries = [...(openRouterCatalog?.values() ?? [])]
+    .filter(
+      (entry) =>
+        evaluateModelPolicy(entry).eligibility === "approved" ||
+        (entry.id.endsWith(":free") &&
+          entry.promptPricePerMillion === 0 &&
+          entry.completionPricePerMillion === 0),
+    )
+    .sort((a, b) => {
+      const rank = (id: string) => {
+        const lower = id.toLowerCase();
+        const hint = DEFAULT_MODEL_HINTS.findIndex((value) => lower.includes(value));
+        return hint === -1 ? DEFAULT_MODEL_HINTS.length : hint;
+      };
+      return rank(a.id) - rank(b.id) || a.id.localeCompare(b.id);
+    });
+  const primary = await defaultOpenRouterModel("OPENROUTER");
+  return entries.map((entry) => ({
+    id: entry.id,
+    name: entry.name || entry.id,
+    contextLength: entry.contextLength ?? null,
+    supportsPlainChat: entry.supportsPlainChat !== false,
+    primary: entry.id === primary,
+  }));
+}
+
+/**
  * Other verified free catalog models to try when the selected one is
  * rate-limited upstream. Ordered so coding-capable models come first.
  */
@@ -229,7 +291,8 @@ async function alternativeFreeModels(
           (id) =>
             id.endsWith(":free") &&
             openRouterCatalog!.get(id)?.promptPricePerMillion === 0 &&
-            openRouterCatalog!.get(id)?.completionPricePerMillion === 0,
+            openRouterCatalog!.get(id)?.completionPricePerMillion === 0 &&
+            openRouterCatalog!.get(id)?.supportsPlainChat !== false,
         )
       : []),
     ...FALLBACK_FREE_MODELS,
@@ -300,6 +363,12 @@ const PROVIDER_TIMEOUT_MS = Math.min(
 );
 const PROVIDER_TOTAL_BUDGET_MS = 18_000;
 const EMBEDDING_TIMEOUT_MS = 6_000;
+/**
+ * Output cap used when the user did not configure max_tokens. Large enough
+ * for full chat answers, small enough that a reasoning model cannot spend
+ * the entire budget on internal reasoning and return an empty content.
+ */
+const DEFAULT_MAX_TOKENS = 2048;
 const timeout = () => PROVIDER_TIMEOUT_MS;
 /** Seconds remaining before the current request must give up. */
 function remainingBudget(startedAt: number): number {
@@ -716,7 +785,10 @@ async function openAICompatible(
         messages,
         temperature:
           config.temperature ?? (provider === "OPENROUTER" ? 0.15 : undefined),
-        ...(config.maxTokens ? { max_tokens: config.maxTokens } : {}),
+        // Bound the output budget even when no user limit is configured:
+        // reasoning models spend completion tokens on internal reasoning and
+        // return content:null when the budget runs out unbounded.
+        max_tokens: config.maxTokens ?? DEFAULT_MAX_TOKENS,
       }),
       signal: AbortSignal.timeout(timeout()),
     });
@@ -766,6 +838,15 @@ async function openAICompatible(
             )
             .join("")
         : "";
+  // A reasoning model can legitimately return 200 with content:null when its
+  // token budget was consumed by internal reasoning. Treat that the same as
+  // any other unusable reply so the failover chain tries another model.
+  if (!text.trim()) {
+    throw new ProviderRequestError(
+      `${providerLabel(provider)} model ${config.model} returned an empty response.`,
+      true,
+    );
+  }
   return {
     text,
     usage: isRecord(data.usage) ? (data.usage as Prisma.InputJsonObject) : {},
